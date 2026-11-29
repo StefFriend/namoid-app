@@ -138,7 +138,9 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface fun ready() { ui.post { pageReady = true; pendingLink?.let { t3k.handle(it) }; pendingLink = null; ensurePermsAndConnect() } }
         /* TONE3000 */
-        @JavascriptInterface fun t3kSelect(clientId: String, format: String) { ui.post { t3k.select(clientId, format) } }
+        @JavascriptInterface fun t3kOpen(clientId: String, mode: String, format: String) { ui.post { t3k.open(clientId, mode, format) } }
+        @JavascriptInterface fun t3kSelect(clientId: String, format: String) { ui.post { t3k.open(clientId, "select", format) } }
+        @JavascriptInterface fun t3kApi(id: Int, method: String, path: String) { t3k.api(id, method, path) }
         @JavascriptInterface fun t3kDownload(url: String, name: String) { t3k.download(url, name) }
         @JavascriptInterface fun t3kLogout() { t3k.logout() }
         @JavascriptInterface fun t3kLoggedIn(): Boolean = t3k.loggedIn()
