@@ -262,6 +262,25 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .t3k .mods{display:flex;flex-direction:column;gap:6px}
 .t3k .mods button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;text-align:left}
 .t3k .mods button span{color:var(--mut);font-size:12px;flex:none}
+.sheet .in.t3in{max-height:94vh;min-height:72vh;gap:12px}
+.t3hd{display:flex;align-items:center;gap:8px}
+.t3logo{font-family:'Space Grotesk',Inter,sans-serif;font-weight:600;letter-spacing:1.2px;font-size:18px}
+.t3logo i{font-style:normal;font-family:Inter,sans-serif;letter-spacing:0;color:var(--mut);font-weight:500;font-size:12px;margin-left:8px}
+.t3s{display:flex;gap:8px}
+.t3s input{flex:1;min-width:0;height:44px;border-radius:12px;padding:0 12px;background:var(--s3);border:1px solid var(--line);color:var(--fg);font-size:15px}
+.t3s button{width:48px;min-width:48px;padding:0;display:flex;align-items:center;justify-content:center}
+.t3list{display:flex;flex-direction:column;gap:8px}
+.t3c{display:flex;gap:11px;align-items:center;padding:8px;border-radius:14px;background:var(--s2);border:1px solid var(--line2);text-align:left;width:100%;min-height:68px}
+.t3c>img,.t3c>.ph{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--s3);flex:none}
+.t3c .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.t3u{display:flex;align-items:center;gap:5px;min-width:0}
+.t3u img,.t3u .av{width:16px;height:16px;border-radius:50%;object-fit:cover;background:var(--off);flex:none}
+.t3hero{width:100%;aspect-ratio:2/1;object-fit:cover;border-radius:14px;background:var(--s3)}
+.t3desc{font-size:13px;color:var(--mut);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.t3st{font-size:13px;color:var(--mut);min-height:18px}
+.t3st.err{color:var(--bad)}
+.t3fav.on svg{fill:var(--amp);stroke:var(--amp)}
+.t3brand{font-size:11px;color:var(--faint);text-align:center}
 #adogo{position:sticky;bottom:0;flex:none;z-index:2;box-shadow:0 -10px 0 var(--sheet),0 8px 24px rgba(0,0,0,.3)}
 .pedal{padding:16px 12px 12px;border-radius:18px;background:#1C1F26;border:1px solid #30353F;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 24px rgba(0,0,0,.35);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .pedal button{display:flex;flex-direction:column;align-items:center;gap:8px;background:transparent;border:none;padding:0;min-height:0}
@@ -680,6 +699,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 
 <!-- editor di un blocco -->
 <div class="sheet hid" id="esheet"><div class="in" id="ein"></div></div>
+<div class="sheet hid" id="t3sheet"><div class="in t3in" id="t3in"></div></div>
 <!-- aggiunta di un blocco -->
 <div class="sheet hid" id="asheet"><div class="in" id="ain"></div></div>
 <!-- footswitch -->
@@ -783,6 +803,7 @@ const IC = {
   filt: 'M2 17c3 0 4.5-.5 6-4s2.5-8 4-8 2.5 4.5 4 8 3 4 6 4M12 5v-2',
   vol: 'M7 21h10M9 21l1.2-15h3.6L15 21M8.5 10h7M12 3v3',
   stu: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9zM5 15l.7 1.6L7.3 17.3l-1.6.7L5 19.6l-.7-1.6-1.6-.7 1.6-.7z',
+  inz: 'M2 12h3l1.6-4 3 8 3-8 3 8 1.6-4H22',
   pkup: 'M3 8.5h18v7H3zM6 12h.01M8.4 12h.01M10.8 12h.01M13.2 12h.01M15.6 12h.01M18 12h.01M12 15.5V21',
   acou: 'M9.2 13.1A3.6 3.6 0 1 1 14.8 13.1A4.8 4.8 0 1 1 9.2 13.1zM12 7.3V3.4M10.9 1.4h2.2v2h-2.2zM12 14.1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM10.5 19.6h3',
   input: 'M2 12h6M8 8.5h4.5a3.5 3.5 0 0 1 0 7H8zM16 12h6',
@@ -792,6 +813,9 @@ const IC = {
   power: 'M12 3v8M6.3 6.9a8 8 0 1 0 11.4 0',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13zM15.5 15.5 20 20',
+  heart: 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z',
+  back: 'M15 5l-7 7 7 7',
   check: 'M5 12.5l4.5 4.5L19 7',
   bt: 'M7 7l10 10-5 4V3l5 4L7 17',
   wifi: 'M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19h.01',
@@ -827,6 +851,7 @@ applyTheme();
 let P = [], G = [], PK = {}, S = null, PS = [], psCur = -1, CAPS = [], capAct = -1, capInfo = {}, IRS = [], irAct = -1, MD = null;
 let started = false, dragging = null, pending = {}, timer = null, engCur = 0, view = 'play', psSel = -1, libTab = 'ps';
 const BLK = {
+  inz:  {ab: 'INPUT Z', c: 'aco', i: 'inz', name: 'Input Z', d: 'Input impedance. Hear your pickups as they would sound into a fuzz, a wah, a vintage pedalboard or a line input: lower values soften the treble and the pickup resonance. Always first in the chain.'},
   gate: {ab: 'GATE', c: 'dyn', i: 'gate', name: 'Noise gate', d: 'Silences hiss and hum when you stop playing.'},
   acou: {ab: 'PICKUP', c: 'aco', i: 'pkup', name: 'Pickup sim', d: 'Turns the pickup on your guitar into another one (humbucker, P-90, single coils, neck or bridge) or into an acoustic through its piezo. Blend mixes in your dry pickup.'},
   filt: {ab: 'FILTER', c: 'flt', i: 'filt', name: 'Filter', d: 'Wah with an expression pedal, auto-wah, envelope and step filters, bitcrusher and lo-fi radio or phone.'},
@@ -851,12 +876,14 @@ const BLK = {
 };
 const PK_AC = 8;          /* Pickup sim: i primi 8 modelli sono acustiche */
 const STU_GRP = [['Spaces', 0, 6], ['Combined', 6, 9], ['Modulation', 9, 12], ['Dynamics', 12, 14], ['Saturation', 14, 17]];
-const ADD_ORDER = ['gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp2', 'ir', 'ir2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
+const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp2', 'ir', 'ir2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
 let ORD = [], PAIRS = [], LV = -1;
 /* ordine di partenza: solo i blocchi che il firmware ha (Acoustic dalla v48f) */
-const DEF_ALL = ['gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'ir', 'ir2', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
+const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'ir', 'ir2', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
 const defOrd = () => DEF_ALL.filter(b => b === 'amp' || hasBlk(b));
 const noAmp2 = o => o.filter(b => b !== 'amp2');
+/* Input Z resta sempre in testa: il firmware la rimette lui, l'app non la sposta */
+const noFix = o => o.filter(b => b !== 'inz');
 const pairOf = b => PAIRS.find(x => x[0] === b || x[1] === b);
 const isPar = b => { const q = pairOf(b); return !!(q && PK[q[0] + '.par'] && PK[q[0] + '.par'].v > 0.5); };
 const cvar = b => 'var(--' + (BLK[b] ? BLK[b].c : 'fg') + ')';
@@ -1523,6 +1550,7 @@ MAIN.addEventListener('contextmenu', ev => { if (ev.target.closest('#flow, #spar
 
 async function dropOn(b, t, fromSpare){
   try {
+    if (b === 'inz' && t.kind !== 'rm' && !fromSpare){ refresh(); return toast('Input Z is always first, right at the guitar input'); }
     if (t.kind === 'rm'){
       if (b === 'amp2'){ await setNow('amp2.on', 0); await reload(); return toast('Amp 2 removed: one amp again'); }
       return removeBlock(b);
@@ -1571,6 +1599,7 @@ function openAdd(after, lane, before, pick, spare){
 /* da "Not in the chain" senza un punto scelto: Acoustic va subito dopo l'ingresso (prima di tutto il resto), gli altri in fondo */
 const addAt = () => {
   if (!addCtx.spare) return addCtx;
+  if (addCtx.sel === 'inz') return Object.assign({}, addCtx, { after: '', before: '', lane: 0, start: 1 });
   if (addCtx.sel === 'acou' || addCtx.sel === 'acou2') return Object.assign({}, addCtx, { after: 'gate', before: '', lane: 0, start: 1 });
   /* il secondo di una coppia va subito dopo il primo, se c'e' (Compressor 2 dopo Compressor) */
   const q = pairOf(addCtx.sel);
@@ -1579,6 +1608,7 @@ const addAt = () => {
 };
 function addWhere(){
   const a = addAt();
+  if (a.sel === 'inz') return 'First in the chain, at the guitar input';
   if (a.start) return 'Right after the guitar input' + (dual() ? ' · into both paths' : ' · mono');
   if (a.lane) return 'Path ' + a.lane + (a.before === 'amp' ? ', before the amp' : ', after the amp');
   if (!a.after) return 'Right after the guitar input' + (dual() ? ' · into both paths' : ' · mono');
@@ -1609,7 +1639,7 @@ async function doAdd(){
   closeAdd();
   if (b === 'amp2'){ if (await setNow('amp2.on', 1)) { toast('Amp 2 added: loading…'); await reload(); } return; }
   const o = noAmp2(ORD.length ? ORD : defOrd()).filter(x => x !== b);
-  let i = a.before ? o.indexOf(a.before) : (a.after ? o.indexOf(a.after) + 1 : 0);
+  let i = b === 'inz' ? 0 : (a.before ? o.indexOf(a.before) : (a.after ? o.indexOf(a.after) + 1 : 0));
   if (a.before && a.after && o.indexOf(a.after) >= 0 && o.indexOf(a.after) < i) i = o.indexOf(a.after) + 1;
   if (i < 0) i = o.length;
   o.splice(i, 0, b);
@@ -1767,10 +1797,10 @@ async function removeBlock(b){
 
 /* ===================== ordine ===================== */
 let ordDraft = [];
-function openOrder(){ ordDraft = noAmp2(ORD.length ? ORD : defOrd()); $('#osheet').classList.remove('hid'); renderOrder(); }
+function openOrder(){ ordDraft = noFix(noAmp2(ORD.length ? ORD : defOrd())); $('#osheet').classList.remove('hid'); renderOrder(); }
 function closeOrder(){ $('#osheet').classList.add('hid'); }
 function renderOrder(){
-  const ai = ordDraft.indexOf('amp'), dirty = ordDraft.join() !== noAmp2(ORD).join();
+  const ai = ordDraft.indexOf('amp'), dirty = ordDraft.join() !== noFix(noAmp2(ORD)).join();
   $('#olist').innerHTML = ordDraft.map((b, i) => { const M = BLK[b] || {name: b, c: 'fg', i: 'eq'}, used = inChain(b);
     return '<div class="orow' + (b === 'amp' ? ' amp' : '') + '" style="--c:' + cvar(b) + (used ? '' : ';opacity:.55') + '"><span class="no">' + (i + 1) + '</span><span class="oi">' + svg(M.i) + '</span><div class="tx"><b>' + esc(b === 'amp' && isOn('amp2') ? 'Amp + Amp 2' : M.name) + '</b><span class="small mut">' +
       (b === 'amp' ? 'mono before, stereo after' : (i < ai ? 'before the amp' : 'after the amp') + (used ? '' : ' · not in the chain')) + '</span></div>' +
@@ -1778,7 +1808,7 @@ function renderOrder(){
       '<button class="ib" data-i="' + i + '" data-d="1" aria-label="Move down"' + (i === ordDraft.length - 1 ? ' disabled' : '') + '>' + svg('down') + '</button></div>'; }).join('');
   $('#olist').querySelectorAll('button[data-d]').forEach(e => e.onclick = () => { const i = +e.dataset.i, j = i + +e.dataset.d; if (j < 0 || j >= ordDraft.length) return; [ordDraft[i], ordDraft[j]] = [ordDraft[j], ordDraft[i]]; renderOrder(); });
   $('#oapply').disabled = !dirty;
-  $('#odef').disabled = ordDraft.join() === defOrd().join();
+  $('#odef').disabled = ordDraft.join() === noFix(defOrd()).join();
 }
 async function applyOrder(){
   try {
@@ -1789,7 +1819,7 @@ async function applyOrder(){
 }
 $('#oclose').onclick = closeOrder;
 $('#osheet').onclick = ev => { if (ev.target.id === 'osheet') closeOrder(); };
-$('#odef').onclick = () => { ordDraft = defOrd(); renderOrder(); };
+$('#odef').onclick = () => { ordDraft = noFix(defOrd()); renderOrder(); };
 $('#oapply').onclick = applyOrder;
 function switchEngine(to){
   if (to === engCur) return;
@@ -2054,23 +2084,40 @@ async function importIr(ab, fname){
 }
 
 /* ===================== TONE3000 (solo nell'app) =====================
-   La scelta avviene sul sito (browser), poi qui: modelli del tone, download, invio al pedale come un file. */
-let T3 = null;                       /* {tone, models, fmt} dopo una scelta */
+   Tutto dentro l'app: accesso e catalogo completo in una finestra interna (lato Android), ricerca e liste qui,
+   scheda del tone con i modelli, download e invio al pedale. */
 const t3key = () => { try { return localStorage.getItem('t3k.cid') || ''; } catch(e) { return ''; } };
+const T3S = { open: false, fmt: 'nam', view: 'list', list: 'trend', q: '', gear: '', items: [], page: 1, more: false, busy: false, st: '', ste: 0,
+              tone: null, models: [], msel: -1, logged: false, sending: false, back: null };
+let T3REQ = 0; const T3CB = {};
+function t3api(path, method){
+  return new Promise((res, rej) => {
+    const id = ++T3REQ; T3CB[id] = { res, rej };
+    try { NamoidBridge.t3kApi(id, method || 'GET', path); } catch(e) { delete T3CB[id]; rej(e); }
+    setTimeout(() => { if (T3CB[id]) { delete T3CB[id]; rej(new Error('TONE3000 did not answer')); } }, 30000);
+  });
+}
+const T3GEAR = { amp: 'Amp', 'amp-cab': 'Amp + cab', pedal: 'Pedal', outboard: 'Outboard', cab: 'Cab', space: 'Space', experimental: 'Experimental', 'full-rig': 'Full rig', ir: 'IR' };
+const T3FMT = { nam: 'NAM', ir: 'IR', 'aida-x': 'AIDA-X', 'aa-snapshot': 'AA snapshot', proteus: 'Proteus' };
+const t3img = t => { const x = t && t.images && t.images[0]; return !x ? '' : (typeof x === 'string' ? x : (x.url || x.src || '')); };
+const t3arr = d => Array.isArray(d) ? d : (d && (d.data || d.tones || d.items || d.results)) || [];
+const t3who = u => u ? (u.display_name || u.username || '') : '';
+const t3ok = t => t && (T3S.fmt === 'ir' ? (t.format === 'ir' || (t.irs_count || 0) > 0) : (t.format === 'nam' && (t.a2_models_count === undefined || t.a2_models_count > 0)));
+function t3stat(t, e){ T3S.st = t || ''; T3S.ste = e ? 1 : 0; const x = $('#t3in .t3st'); if (x) { x.textContent = T3S.st; x.classList.toggle('err', !!e); } }
+
+/* scheda nella Libreria: porta al pannello */
 function t3kHTML(){
   const cap = libTab === 'cap';
-  let h = '<div class="hd"><span class="lg">TONE3000<i>' + (cap ? 'NAM captures' : 'impulse responses') + '</i></span></div>';
-  if (!t3key()) return h + '<span class="small mut">Browse and download ' + (cap ? 'A2 captures' : 'IRs') + ' from the TONE3000 library straight to the pedal. First add your TONE3000 app key in Setup › TONE3000.</span><button data-t3set>Set up TONE3000</button>';
-  if (T3 && T3.fmt === (cap ? 'nam' : 'ir')){
-    const t = T3.tone || {}, u = t.user || {}, img = (t.images && t.images[0]) || '';
-    const ms = ((T3.models && T3.models.data) || []).filter(m => !cap || m.architecture_version === '2');
-    h += '<div class="tone">' + (img ? '<img alt="" src="' + esc(img) + '">' : '<img alt="">') + '<div class="tx"><b class="ell">' + esc(t.title || 'Tone') + '</b><span class="small mut ell">' +
-      esc([t.gear, u.username ? 'by ' + u.username : ''].filter(Boolean).join(' · ')) + '</span></div></div>';
-    h += ms.length ? '<div class="mods">' + ms.map((m, i) => '<button data-t3m="' + i + '"><b class="ell">' + esc(m.name || ('Model ' + (i + 1))) + '</b><span>' + esc(cap ? (m.size || '') : 'IR') + '</span></button>').join('') + '</div>'
-                   : '<span class="small mut">' + (cap ? 'This tone has no A2 models: the pedal plays A2 captures only.' : 'No IRs in this tone.') + '</span>';
-    h += '<span class="small mut">Tap a model to send it to the pedal.</span>';
-  }
-  return h + '<button data-t3go>' + (T3 ? 'Pick another tone' : 'Browse TONE3000') + '</button>';
+  return '<div class="hd"><span class="lg">TONE3000<i>' + (cap ? 'NAM captures' : 'impulse responses') + '</i></span></div>' +
+    '<span class="small mut">Search the TONE3000 library and send ' + (cap ? 'A2 captures' : 'IRs') + ' to the pedal, all inside the app.</span>' +
+    '<button data-t3go>Browse TONE3000</button>';
+}
+function renderT3k(){
+  const e = $('#t3k'); if (!e) return;
+  e.classList.toggle('hid', !APP || libTab === 'ps');
+  if (!APP || libTab === 'ps') return;
+  e.innerHTML = t3kHTML();
+  e.querySelector('[data-t3go]').onclick = () => t3Open(libTab === 'cap' ? 'nam' : 'ir');
 }
 function setupT3k(){
   const c = $('#st3k'); if (!c) return;
@@ -2078,35 +2125,156 @@ function setupT3k(){
   if (!APP) return;
   const k = $('#t3kid'); if (document.activeElement !== k) k.value = t3key();
   $('#t3ksave').onclick = () => { try { localStorage.setItem('t3k.cid', k.value.trim()); } catch(e) {} toast(k.value.trim() ? 'TONE3000 key saved' : 'TONE3000 key removed'); renderT3k(); };
-  $('#t3kout').onclick = () => { NamoidBridge.t3kLogout(); T3 = null; toast('Signed out of TONE3000'); renderT3k(); };
+  $('#t3kout').onclick = () => { NamoidBridge.t3kLogout(); T3S.logged = false; T3S.items = []; toast('Signed out of TONE3000'); if (T3S.open) t3Render(); };
 }
-function renderT3k(){
-  const e = $('#t3k'); if (!e) return;
-  e.classList.toggle('hid', !APP || libTab === 'ps');
-  if (!APP || libTab === 'ps') return;
-  e.innerHTML = t3kHTML();
-  const go = e.querySelector('[data-t3go]'); if (go) go.onclick = () => { lstat('Opening TONE3000 in the browser…'); NamoidBridge.t3kSelect(t3key(), libTab === 'cap' ? 'nam' : 'ir'); };
-  const st = e.querySelector('[data-t3set]'); if (st) st.onclick = () => { show('setup'); setTimeout(() => { const k = $('#t3kid'); if (k) { k.scrollIntoView({ block: 'center' }); k.focus(); } }, 300); };
-  e.querySelectorAll('[data-t3m]').forEach(b => b.onclick = () => {
-    const ms = ((T3.models && T3.models.data) || []).filter(m => libTab !== 'cap' || m.architecture_version === '2'), m = ms[+b.dataset.t3m];
-    if (!m || !m.model_url) return;
-    const base = (T3.tone && T3.tone.title ? T3.tone.title + ' ' : '') + (m.name || '');
-    lstat('Downloading ' + (m.name || 'the model') + ' from TONE3000…');
-    NamoidBridge.t3kDownload(m.model_url, base.trim().slice(0, 60) + (libTab === 'cap' ? '.nam' : '.wav'));
-  });
+
+/* ---------- pannello ---------- */
+function t3Open(fmt){
+  const changed = T3S.fmt !== fmt;
+  T3S.fmt = fmt; T3S.open = true;
+  if (changed) { T3S.items = []; T3S.gear = ''; T3S.view = 'list'; }
+  try { T3S.logged = !!NamoidBridge.t3kLoggedIn(); } catch(e) { T3S.logged = false; }
+  $('#t3sheet').classList.remove('hid');
+  t3Render();
+  if (T3S.logged && T3S.view === 'list' && !T3S.items.length) t3Load(true);
+}
+function t3Close(){ T3S.open = false; $('#t3sheet').classList.add('hid'); }
+$('#t3sheet').onclick = ev => { if (ev.target.id === 't3sheet') t3Close(); };
+function t3Render(){
+  const E = $('#t3in'); if (!E) return;
+  const ir = T3S.fmt === 'ir';
+  let h = '<div class="grab"></div><div class="t3hd">' + (T3S.view === 'tone' ? '<button class="close" data-t3back aria-label="Back">' + svg('back') + '</button>' : '') +
+    '<span class="t3logo sp">TONE3000<i>' + (ir ? 'IRs' : 'NAM A2') + '</i></span>' +
+    '<button class="close" data-t3x aria-label="Close">' + svg('close') + '</button></div>';
+  if (!t3key()) {
+    h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Connect your TONE3000 key</b>' +
+      '<span class="note">One-time setup on tone3000.com › Settings › API: create an app key, add <b>namoid://t3k</b> as a redirect URI, then paste the publishable key here. The secret key is not needed.</span>' +
+      '<input id="t3kk" placeholder="TONE3000 publishable key" autocomplete="off" spellcheck="false" style="height:44px;border-radius:12px;padding:0 12px;background:var(--s3);border:1px solid var(--line);color:var(--fg);font-size:14px">' +
+      '<button class="cta" data-t3kk>Save key</button></div>';
+  } else if (!T3S.logged) {
+    h += '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-family:\'Space Grotesk\',Inter,sans-serif;font-size:17px">Thousands of amps, pedals and cabs</b>' +
+      '<span class="note">Namoid works with TONE3000, the free community library of NAM captures and IRs. Sign in once with the 6-digit code they email you, then search, pick and send tones to the pedal from here.</span></div>' +
+      '<button class="cta" data-t3in>Sign in to TONE3000</button><span class="note" style="text-align:center">Opens inside the app. You stay signed in.</span>';
+  } else if (T3S.view === 'tone') {
+    h += t3ToneHTML();
+  } else {
+    h += '<form class="t3s" data-t3f><input id="t3q" type="search" enterkeyhint="search" placeholder="' + (ir ? 'Mesa 4x12, V30, Greenback…' : 'Plexi, Twin, Klon…') + '" value="' + esc(T3S.q) + '"><button type="submit" aria-label="Search">' + svg('search') + '</button></form>';
+    if (!ir) h += '<div class="chips">' + [['', 'All'], ['amp', 'Amps'], ['amp-cab', 'Amp + cab'], ['pedal', 'Pedals'], ['outboard', 'Outboard']].map(([g, n]) =>
+      '<button class="chip' + (T3S.gear === g ? ' on' : '') + '" style="--c:var(--amp)" data-t3g="' + g + '">' + n + '</button>').join('') + '</div>';
+    h += '<div class="seg">' + [['search', 'Search'], ['trend', 'Trending'], ['fav', 'Favorites'], ['hist', 'History']].map(([k, n]) =>
+      '<button class="' + (T3S.list === k ? 'on' : '') + '" data-t3l="' + k + '">' + n + '</button>').join('') + '</div>';
+    h += '<div class="t3st' + (T3S.ste ? ' err' : '') + '">' + esc(T3S.st) + '</div><div class="t3list">';
+    const it = T3S.items.filter(t3ok);
+    h += it.map(t => { const u = t.user || {}, im = t3img(t);
+      return '<button class="t3c" data-t3t="' + esc(t.id) + '">' + (im ? '<img alt="" loading="lazy" src="' + esc(im) + '">' : '<span class="ph"></span>') +
+        '<span class="tx"><b class="ell">' + esc(t.title || 'Tone') + '</b><span class="small mut ell">' + esc([T3GEAR[t.gear] || t.gear, T3FMT[t.format] || t.format, ir ? (t.irs_count ? t.irs_count + ' IR' : '') : (t.a2_models_count ? t.a2_models_count + ' A2' : '')].filter(Boolean).join(' · ')) + '</span>' +
+        '<span class="t3u small mut">' + (u.avatar_url ? '<img alt="" loading="lazy" src="' + esc(u.avatar_url) + '">' : '<span class="av"></span>') + '<span class="ell">' + esc(t3who(u)) + '</span></span></span></button>'; }).join('');
+    if (!it.length && !T3S.busy) h += '<span class="note" style="text-align:center;padding:14px 0">' + (T3S.list === 'search' && !T3S.q ? 'Type an amp, a pedal or a cab and tap search.' : T3S.list === 'fav' ? 'No favorites yet: tap the heart on a tone.' : T3S.list === 'hist' ? 'Tones you download show up here.' : 'Nothing here for this filter.') + '</span>';
+    h += '</div>';
+    if (T3S.more) h += '<button data-t3more>Load more</button>';
+    h += '<button data-t3all>Browse full catalog</button>';
+  }
+  h += '<div class="t3brand">Tones from TONE3000 · tone3000.com</div>';
+  E.innerHTML = h;
+  const q = s => E.querySelector(s);
+  q('[data-t3x]').onclick = t3Close;
+  if (q('[data-t3back]')) q('[data-t3back]').onclick = () => { T3S.view = 'list'; t3stat(''); t3Render(); if (!T3S.items.length) t3Load(true); };
+  if (q('[data-t3kk]')) q('[data-t3kk]').onclick = () => { const v = $('#t3kk').value.trim(); if (!v) return; try { localStorage.setItem('t3k.cid', v); } catch(e) {} setupT3k(); t3Render(); };
+  if (q('[data-t3in]')) q('[data-t3in]').onclick = () => { t3stat('Opening TONE3000…'); NamoidBridge.t3kOpen(t3key(), 'login', T3S.fmt); };
+  if (q('[data-t3f]')) q('[data-t3f]').onsubmit = ev => { ev.preventDefault(); T3S.q = $('#t3q').value.trim(); T3S.list = 'search'; $('#t3q').blur(); t3Load(true); };
+  E.querySelectorAll('[data-t3g]').forEach(b => b.onclick = () => { T3S.gear = b.dataset.t3g; t3Load(true); });
+  E.querySelectorAll('[data-t3l]').forEach(b => b.onclick = () => { T3S.list = b.dataset.t3l; t3Load(true); });
+  E.querySelectorAll('[data-t3t]').forEach(b => b.onclick = () => t3ShowTone(+b.dataset.t3t || b.dataset.t3t));
+  if (q('[data-t3more]')) q('[data-t3more]').onclick = () => t3Load(false);
+  if (q('[data-t3all]')) q('[data-t3all]').onclick = () => { t3stat('Opening the TONE3000 catalog…'); NamoidBridge.t3kOpen(t3key(), 'select', T3S.fmt); };
+  E.querySelectorAll('[data-t3m]').forEach(b => b.onclick = () => { T3S.msel = +b.dataset.t3m; t3Render(); });
+  if (q('[data-t3send]')) q('[data-t3send]').onclick = t3Send;
+  if (q('[data-t3fav]')) q('[data-t3fav]').onclick = t3Fav;
+}
+async function t3Load(reset){
+  if (T3S.busy) return;
+  if (T3S.list === 'search' && !T3S.q) { T3S.items = []; T3S.more = false; t3stat(''); return t3Render(); }
+  if (reset) { T3S.page = 1; T3S.items = []; }
+  T3S.busy = true; T3S.more = false; t3stat('Loading…'); t3Render();
+  const ir = T3S.fmt === 'ir', g = ir ? '' : T3S.gear, P = T3S.page;
+  let path;
+  if (T3S.list === 'search') path = '/tones/search?query=' + encodeURIComponent(T3S.q) + '&page=' + P + '&page_size=25&sort=best-match&format=' + (ir ? 'ir' : 'nam&architecture=2') + (g ? '&gears=' + g : '');
+  else if (T3S.list === 'trend') path = '/tones/trending' + (g ? '?gear=' + g : '');
+  else path = '/tones/' + (T3S.list === 'fav' ? 'favorited' : 'downloaded') + '?page=' + P + '&page_size=50' + (g ? '&gear=' + g : '');
+  try {
+    const d = await t3api(path);
+    const a = t3arr(d);
+    T3S.items = T3S.items.concat(a);
+    const tp = d && (d.total_pages || d.totalPages);
+    T3S.more = T3S.list !== 'trend' && (tp ? P < tp : a.length >= (T3S.list === 'search' ? 25 : 50));
+    T3S.page = P + 1;
+    t3stat('');
+  } catch(e) { t3stat(e.message, 1); }
+  T3S.busy = false; t3Render();
+}
+function t3ToneHTML(){
+  const t = T3S.tone || {}, u = t.user || {}, im = t3img(t), ir = T3S.fmt === 'ir';
+  let h = (im ? '<img class="t3hero" alt="" src="' + esc(im) + '">' : '') +
+    '<div class="row" style="align-items:flex-start"><div class="sp" style="min-width:0;display:flex;flex-direction:column;gap:2px"><b style="font-size:17px">' + esc(t.title || 'Tone') + '</b>' +
+    '<span class="small mut">' + esc([T3GEAR[t.gear] || t.gear, T3FMT[t.format] || t.format].filter(Boolean).join(' · ')) + '</span>' +
+    '<span class="t3u small mut" style="margin-top:3px">' + (u.avatar_url ? '<img alt="" src="' + esc(u.avatar_url) + '">' : '<span class="av"></span>') + '<span class="ell">' + esc(t3who(u)) + '</span></span></div>' +
+    (t.id ? '<button class="close t3fav' + (t.is_favorite ? ' on' : '') + '" data-t3fav aria-label="Favorite">' + svg('heart') + '</button>' : '') + '</div>';
+  if (t.description) h += '<div class="t3desc">' + esc(String(t.description).slice(0, 400)) + (String(t.description).length > 400 ? '…' : '') + '</div>';
+  const ms = T3S.models;
+  if (ms === null) h += '<span class="note">Loading the models…</span>';
+  else if (!ms.length) h += '<span class="note">' + (ir ? 'No IRs in this tone.' : 'This tone has no A2 models: the pedal plays A2 captures only.') + '</span>';
+  else h += '<div class="list">' + ms.map((m, i) => '<button class="radio' + (i === T3S.msel ? ' on' : '') + '" style="--c:var(--' + (ir ? 'ir' : 'amp') + ')" data-t3m="' + i + '"><span class="dot"></span><span class="tx"><b class="ell">' + esc(m.name || ('Model ' + (i + 1))) + '</b><span>' + esc(ir ? 'IR' : (m.size ? m.size[0].toUpperCase() + m.size.slice(1) : 'A2')) + '</span></span></button>').join('') + '</div>';
+  if (ms && ms.length) h += '<button class="cta" style="--c:var(--' + (ir ? 'ir' : 'amp') + ')" data-t3send' + (T3S.msel < 0 || T3S.sending ? ' disabled' : '') + '>' + (T3S.sending ? 'Sending…' : 'Send to pedal') + '</button>';
+  h += '<div class="t3st' + (T3S.ste ? ' err' : '') + '">' + esc(T3S.st) + '</div>';
+  return h;
+}
+async function t3ShowTone(id){
+  T3S.view = 'tone'; T3S.tone = T3S.items.find(t => String(t.id) === String(id)) || { id }; T3S.models = null; T3S.msel = -1; t3stat('');
+  t3Render();
+  const ir = T3S.fmt === 'ir';
+  try {
+    const [t, m] = await Promise.all([t3api('/tones/' + id + (ir ? '' : '?architecture=2')), t3api('/models?tone_id=' + id + '&page_size=100' + (ir ? '' : '&architecture=2'))]);
+    if (T3S.view !== 'tone' || String(T3S.tone.id) !== String(id)) return;
+    T3S.tone = Object.assign({}, T3S.tone, t);
+    T3S.models = t3arr(m).filter(x => x.model_url && (ir ? !x.architecture_version : x.architecture_version === '2'));
+    if (T3S.models.length === 1) T3S.msel = 0;
+  } catch(e) { T3S.models = []; t3stat(e.message, 1); }
+  t3Render();
+}
+async function t3Fav(){
+  const t = T3S.tone; if (!t || !t.id) return;
+  const on = !t.is_favorite;
+  try { await t3api('/tones/' + t.id + '/favorite', on ? 'PUT' : 'DELETE'); t.is_favorite = on; toast(on ? 'Added to favorites' : 'Removed from favorites'); if (T3S.list === 'fav') T3S.items = []; }
+  catch(e) { toast(e.message); }
+  t3Render();
+}
+function t3Send(){
+  const m = T3S.models && T3S.models[T3S.msel], t = T3S.tone || {};
+  if (!m) return;
+  if (!S) { t3stat('Connect the pedal first', 1); return; }
+  const ir = T3S.fmt === 'ir';
+  const base = ((t.title ? t.title + ' ' : '') + (m.name && m.name !== t.title ? m.name : '')).trim().slice(0, 60) || 'TONE3000';
+  T3S.sending = true; t3stat('Downloading ' + (m.name || 'the model') + '…'); t3Render();
+  NamoidBridge.t3kDownload(m.model_url, base + (ir ? '.wav' : '.nam'));
 }
 window.t3k = async (ev, o) => {
-  if (ev === 'error') return lstat(o.msg, 1);
-  if (ev === 'canceled') return lstat('');
-  if (ev === 'busy') return lstat(o.msg);
-  if (ev === 'login') return lstat('Signed in to TONE3000');
-  if (ev === 'models'){ T3 = o; libTab = o.fmt === 'ir' ? 'ir' : 'cap'; show('lib'); renderLib(); return lstat(''); }
+  if (ev === 'api') { const c = T3CB[o.id]; if (!c) return; delete T3CB[o.id];
+    if (o.err) { if (o.code === 401) { T3S.logged = false; if (T3S.open) setTimeout(t3Render, 0); } c.rej(new Error(o.err)); } else c.res(o.data); return; }
+  if (ev === 'error') { T3S.sending = false; if (T3S.open) { t3stat(o.msg, 1); t3Render(); } else lstat(o.msg, 1); return; }
+  if (ev === 'canceled') { t3stat(''); return; }
+  if (ev === 'login') { T3S.logged = true; if (!T3S.open) t3Open(T3S.fmt); else { t3stat(''); t3Render(); if (T3S.view === 'list' && !T3S.items.length) t3Load(true); } return; }
+  if (ev === 'tone') { if (o.fmt) T3S.fmt = o.fmt === 'ir' ? 'ir' : 'nam'; if (!T3S.open) t3Open(T3S.fmt); t3ShowTone(o.id); return; }
   if (ev === 'file'){
+    const ir = T3S.fmt === 'ir';
     try {
+      t3stat('Sending to the pedal…');
       const bin = atob(o.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      if (T3 && T3.fmt === 'ir') await importIr(u.buffer, o.name);
+      if (ir) await importIr(u.buffer, o.name);
       else await importNam(new TextDecoder().decode(u), o.name);
-    } catch(e){ lstat('Error: ' + e.message, 1); }
+      t3stat((ir ? 'IR' : 'Capture') + ' on the pedal: ' + o.name.replace(/\.(nam|wav)$/, ''));
+      toast(ir ? 'IR sent to the pedal' : 'Capture sent to the pedal and selected');
+    } catch(e){ t3stat('Not sent: ' + e.message, 1); }
+    T3S.sending = false; if (T3S.open) t3Render();
   }
 };
 async function loadCaps(){
