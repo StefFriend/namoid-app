@@ -685,7 +685,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <div class="tx"><b>TONE3000</b><span class="small mut" style="display:block">Browse the TONE3000 library of NAM captures and IRs and send them to the pedal from Library › Amps or Cabs.</span></div>
       <input id="t3kid" placeholder="TONE3000 publishable key" autocomplete="off" spellcheck="false" style="height:44px;border-radius:12px;padding:0 12px;background:var(--s3);border:1px solid var(--line);color:var(--fg);font-size:14px">
       <div class="row"><button class="sp" id="t3ksave">Save key</button><button id="t3kout">Sign out</button></div>
-      <span class="note">One-time setup on tone3000.com › Settings › API: create an app key, add <b>namoid://t3k</b> as a redirect URI, then paste the publishable key here. The secret key is not needed and must not go in the app.</span>
+      <span class="note">Namoid already has its TONE3000 app key: just sign in from Library › Amps › Browse TONE3000. Change the key only if you use your own TONE3000 app (publishable key, with <b>namoid://t3k</b> as redirect URI). Leave it empty to go back to the Namoid key. Never paste a secret key here.</span>
     </div>
   </section>
 </main>
@@ -2086,7 +2086,10 @@ async function importIr(ab, fname){
 /* ===================== TONE3000 (solo nell'app) =====================
    Tutto dentro l'app: accesso e catalogo completo in una finestra interna (lato Android), ricerca e liste qui,
    scheda del tone con i modelli, download e invio al pedale. */
-const t3key = () => { try { return localStorage.getItem('t3k.cid') || ''; } catch(e) { return ''; } };
+/* chiave pubblica di Namoid su TONE3000 (client_id: pensata per stare nelle app, non e' un segreto).
+   In Setup se ne puo' mettere un'altra; vuoto = quella di Namoid. */
+const T3_PUB = 't3k_pub_4usFWGLp3Hl9g8653luwdApVSTJ5GrRn';
+const t3key = () => { try { return localStorage.getItem('t3k.cid') || T3_PUB; } catch(e) { return T3_PUB; } };
 const T3S = { open: false, fmt: 'nam', view: 'list', list: 'trend', q: '', gear: '', items: [], page: 1, more: false, busy: false, st: '', ste: 0,
               tone: null, models: [], msel: -1, logged: false, sending: false, back: null };
 let T3REQ = 0; const T3CB = {};
@@ -2120,11 +2123,13 @@ function renderT3k(){
   e.querySelector('[data-t3go]').onclick = () => t3Open(libTab === 'cap' ? 'nam' : 'ir');
 }
 function setupT3k(){
+  /* una chiave che non e' pubblica (per esempio quella segreta t3k_cs_) non resta nell'app */
+  try { const v = localStorage.getItem('t3k.cid'); if (v && !/^t3k_pub_/.test(v.trim())) { localStorage.removeItem('t3k.cid'); if (/^t3k_cs_/.test(v.trim())) toast('Secret TONE3000 key removed from the app: it must never be stored here'); } } catch(e) {}
   const c = $('#st3k'); if (!c) return;
   c.classList.toggle('hid', !APP);
   if (!APP) return;
   const k = $('#t3kid'); if (document.activeElement !== k) k.value = t3key();
-  $('#t3ksave').onclick = () => { try { localStorage.setItem('t3k.cid', k.value.trim()); } catch(e) {} toast(k.value.trim() ? 'TONE3000 key saved' : 'TONE3000 key removed'); renderT3k(); };
+  $('#t3ksave').onclick = () => { if (k.value.trim() && !/^t3k_pub_/.test(k.value.trim())) { k.value = ''; return toast('Use the publishable key (t3k_pub_…), never the secret one'); } try { if (k.value.trim()) localStorage.setItem('t3k.cid', k.value.trim()); else localStorage.removeItem('t3k.cid'); } catch(e) {} toast(k.value.trim() && k.value.trim() !== T3_PUB ? 'TONE3000 key saved' : 'Using the Namoid TONE3000 key'); k.value = t3key(); renderT3k(); };
   $('#t3kout').onclick = () => { NamoidBridge.t3kLogout(); T3S.logged = false; T3S.items = []; toast('Signed out of TONE3000'); if (T3S.open) t3Render(); };
 }
 
@@ -2179,7 +2184,7 @@ function t3Render(){
   const q = s => E.querySelector(s);
   q('[data-t3x]').onclick = t3Close;
   if (q('[data-t3back]')) q('[data-t3back]').onclick = () => { T3S.view = 'list'; t3stat(''); t3Render(); if (!T3S.items.length) t3Load(true); };
-  if (q('[data-t3kk]')) q('[data-t3kk]').onclick = () => { const v = $('#t3kk').value.trim(); if (!v) return; try { localStorage.setItem('t3k.cid', v); } catch(e) {} setupT3k(); t3Render(); };
+  if (q('[data-t3kk]')) q('[data-t3kk]').onclick = () => { const v = $('#t3kk').value.trim(); if (!v) return; if (!/^t3k_pub_/.test(v)) return toast('Use the publishable key (t3k_pub_…), never the secret one'); try { localStorage.setItem('t3k.cid', v); } catch(e) {} setupT3k(); t3Render(); };
   if (q('[data-t3in]')) q('[data-t3in]').onclick = () => { t3stat('Opening TONE3000…'); NamoidBridge.t3kOpen(t3key(), 'login', T3S.fmt); };
   if (q('[data-t3f]')) q('[data-t3f]').onsubmit = ev => { ev.preventDefault(); T3S.q = $('#t3q').value.trim(); T3S.list = 'search'; $('#t3q').blur(); t3Load(true); };
   E.querySelectorAll('[data-t3g]').forEach(b => b.onclick = () => { T3S.gear = b.dataset.t3g; t3Load(true); });
