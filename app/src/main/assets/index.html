@@ -624,7 +624,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <div id="pbank" class="col"></div>
       <div class="pgrid" id="pgrid"></div>
       <div class="acts"><button class="prim" id="pload">Load</button><button id="psave">Save here</button><button id="pdel">Delete</button></div>
-      <span class="note">Tap a slot to select it, double-tap to load it. Saving stores the whole chain, the footswitch layout stays the same for all presets.</span>
+      <span class="note">Tap a slot to select it, double-tap to load it (an empty slot gives an empty chain). Saving stores the whole chain, the footswitch layout stays the same for all presets. The pedal remembers your last settings when you switch it off; loading another preset without saving leaves the old one as it was.</span>
     </div>
     <div id="lfiles" class="view" style="gap:12px">
       <div class="load"><div class="row small mut"><span class="sp" id="lused">–</span><span id="lhint"></span></div><div class="cells" id="lcells"></div></div>
@@ -892,7 +892,7 @@ const fsOn = b => !!(PK[b + '.fs'] && PK[b + '.fs'].v > 0.5);
 const isCabSim = b => { const m = PK[b + '.model']; return !!(m && Math.round(m.v) === 1); };   /* Cab IR: modello 1 = Cab sim (firmware v55a) */
 const PK_AC = 8;          /* Pickup sim: i primi 8 modelli sono acustiche */
 const STU_GRP = [['Spaces', 0, 6], ['Combined', 6, 9], ['Modulation', 9, 12], ['Dynamics', 12, 14], ['Saturation', 14, 17]];
-const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp2', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
+const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'amp2', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
 let ORD = [], PAIRS = [], LV = -1;
 /* ordine di partenza: solo i blocchi che il firmware ha (Acoustic dalla v48f) */
 const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
@@ -1094,7 +1094,8 @@ async function allSnaps(){ for (const k of 'ABCD') await setFsMode(k, 'snap'); t
    Il pedale lo ricorda in "X.use" (firmware v48d); con un firmware piu' vecchio vale fino al cambio di preset */
 const kept = new Set();
 const useP = b => PK[b + '.use'];
-const inChain = b => b === 'amp' || isOn(b) || (b !== 'amp2' && (fsOf(b).length > 0 || (useP(b) ? useP(b).v > 0.5 : kept.has(b))));
+const ampIn = () => isOn('amp') || !useP('amp') || useP('amp').v > 0.5;   /* v55b: l'ampli NAM si puo' togliere */
+const inChain = b => b === 'amp' ? ampIn() : isOn(b) || (b !== 'amp2' && (fsOf(b).length > 0 || (useP(b) ? useP(b).v > 0.5 : kept.has(b))));
 function chainParts(){
   const o = noAmp2(ORD.length ? ORD : defOrd()).filter(b => hasBlk(b) && !DDI_ONLY.includes(b)), ai = o.indexOf('amp');
   return { pre: o.slice(0, ai).filter(inChain), post: o.slice(ai + 1).filter(inChain), all: o };
@@ -1121,14 +1122,14 @@ function renderStrip(){
   const col = bs => '<span class="col">' + bs.map(mt).join('') + '</span>';
   if (D){
     pre.filter(b => !laneOf(b)).forEach(b => { h += wire() + col([b]); });
-    const l1 = pre.filter(b => laneOf(b) === 1).concat(['amp'], post.filter(b => laneOf(b) === 1));
+    const l1 = pre.filter(b => laneOf(b) === 1).concat(ampIn() ? ['amp'] : [], post.filter(b => laneOf(b) === 1));
     const l2 = pre.filter(b => laneOf(b) === 2).concat(inChain('amp2') ? ['amp2'] : [], post.filter(b => laneOf(b) === 2));
     h += wire() + '<span class="col"><span style="display:flex;gap:3px">' + l1.map(mt).join('') + '</span><span style="display:flex;gap:3px">' + l2.map(mt).join('') + '</span></span>';
     st = true;
     post.filter(b => !laneOf(b)).forEach(b => { h += wire() + col([b]); });
   } else {
     pre.forEach(b => { h += wire() + col([b]); });
-    h += wire() + col(am2 ? ['amp', 'amp2'] : ['amp']);
+    if (ampIn() || am2) h += wire() + col((ampIn() ? ['amp'] : []).concat(am2 ? ['amp2'] : []));
     post.forEach(b => { h += wire() + col([b]); if (isOn(b) && /^(mod|dly|rev)/.test(b)) st = true; });
   }
   h += '<span class="w' + (st ? ' st' : '') + '"></span><span class="g" style="font-weight:700;font-size:11px;margin-left:4px">' + (st ? 'L R' : 'OUT') + '</span>';
@@ -1213,6 +1214,8 @@ function bankHTML(){
 }
 function bankRange(){ const N = PSN(); if (N <= PB) return [0, N]; if (psBank < 0) psBank = bankOf(psCur); return [psBank * PB, Math.min(N, psBank * PB + PB)]; }
 function freeNote(){ return psFree >= 0 ? '<span class="note">' + PS.filter(Boolean).length + ' of ' + PSN() + ' slots used · about ' + psFree + ' KB of preset memory free</span>' : ''; }
+/* v55b: doppio tocco su uno slot vuoto: catena vuota pronta da salvare li' */
+async function newPreset(i){ try { const d = await getj('/api/pnew?s=' + i); if (d.err) toast(d.err); else { psCur = i; toast('Empty chain · slot ' + (i + 1)); setTimeout(reload, 400); } } catch(e) {} }
 async function loadPreset(i){ if (i < 0) return toast('No presets stored'); try { const d = await getj('/api/pload?s=' + i); if (d.err) toast(d.err); else { psCur = i; setTimeout(reload, 400); } } catch(e) {} }
 $('#pprev').onclick = () => loadPreset(nextSlot(-1));
 $('#pnext').onclick = () => loadPreset(nextSlot(1));
@@ -1323,7 +1326,7 @@ function renderFlowList(){
       return '<div class="lane" style="--lc:' + col + '"><span class="wire"></span><div class="lh"><b>PATH ' + n + '</b><span class="small mut">→ ' + side + '</span></div>' +
         lp.map(b => dz('', b, 'pre') + miniHTML(b)).join('') +
         '<button class="ladd"' + dropAttr(lp.length ? lp[lp.length - 1] : '', 'amp', n, 'pre') + ' data-add="' + (lp.length ? lp[lp.length - 1] : '') + '" data-before="amp" data-lane="' + n + '">' + svg('plus') + '<span>Add</span></button>' +
-        (amp === 'amp2' && !inChain('amp2') ? (hasBlk('amp2') ? '<button class="ladd" data-amp2on>' + svg('amp') + '<span>No amp · add Amp 2</span></button>' : '') : miniHTML(amp, ' amp')) + lq.map((b, i) => dz(i ? lq[i - 1] : 'amp', '', 'post') + miniHTML(b)).join('') +
+        (amp === 'amp2' && !inChain('amp2') ? (hasBlk('amp2') ? '<button class="ladd" data-amp2on>' + svg('amp') + '<span>No amp · add Amp 2</span></button>' : '') : (amp === 'amp' && !ampIn() ? '<button class="ladd" data-ampon>' + svg('amp') + '<span>No NAM amp · add it</span></button>' : miniHTML(amp, ' amp'))) + lq.map((b, i) => dz(i ? lq[i - 1] : 'amp', '', 'post') + miniHTML(b)).join('') +
         '<button class="ladd"' + dropAttr(lq.length ? lq[lq.length - 1] : 'amp', '', n, 'post') + ' data-add="' + (lq.length ? lq[lq.length - 1] : 'amp') + '" data-lane="' + n + '">' + svg('plus') + '<span>Add</span></button></div>';
     };
     h += '<div class="lanes">' + lane(1, 'amp', 'var(--drv)', 'left') + lane(2, 'amp2', 'var(--mod)', 'right') + '</div>';
@@ -1336,7 +1339,7 @@ function renderFlowList(){
   } else {
     h += rowZone(false, 'MONO · before the amp') + rowAdd(false, '', 'pre') + seqHTML(pre, false, '', 'pre');
     const am2 = inChain('amp2');
-    h += '<div class="fr">' + gut(LN(false), '<span class="tile on" style="--c:var(--amp)">' + svg('amp') + '</span>') +
+    if (ampIn()) h += '<div class="fr">' + gut(LN(false), '<span class="tile on" style="--c:var(--amp)">' + svg('amp') + '</span>') +
       '<div class="bc on" data-ed="amp" role="button" tabindex="0"><div class="tx"><div class="nm"><b>Amp</b><span class="chip2" style="--cc:var(--amp)">' + (capInfo.lite ? 'LITE' : 'FULL') + '</span></div><span class="sub ell">' + esc(short('amp')) + '</span></div>' +
       '<button class="pwr' + (isOn('amp') ? ' on' : '') + '" style="--c:var(--amp)" data-pw="amp" aria-label="Amp on or off">' + svg('power') + '</button></div></div>';
     if (am2) h += rowBlock('amp2', false);
@@ -1353,6 +1356,7 @@ function renderFlowList(){
   F.querySelectorAll('[data-add]').forEach(e => e.onclick = () => justDragged() || openAdd(e.dataset.add, +e.dataset.lane, e.dataset.before));
   F.querySelectorAll('[data-paths]').forEach(e => e.onclick = () => setPaths(+e.dataset.paths));
   F.querySelectorAll('[data-amp2on]').forEach(e => e.onclick = () => setv('amp2.on', 1));
+  F.querySelectorAll('[data-ampon]').forEach(e => e.onclick = () => addAmp());
   F.querySelectorAll('[data-listv]').forEach(e => e.onclick = () => setListView(false));
   }
 }
@@ -1414,6 +1418,7 @@ function renderFlowH(){
       r += hzGap(lp.length ? '' : '', lp.length ? lp[0] : 'amp', n, 'pre', cls);
       lp.forEach((b, i) => { r += hzTile(b) + hzGap(b, i + 1 < lp.length ? lp[i + 1] : 'amp', n, 'pre', cls); });
       if (amp === 'amp2' && !inChain('amp2')) r += hasBlk('amp2') ? '<button class="hzt ghost2" data-amp2on>' + svg('amp') + 'add Amp 2</button>' : '<span class="hzt ghost2">' + svg('amp') + 'no amp</span>';
+      else if (amp === 'amp' && !ampIn()) r += '<button class="hzt ghost2" data-ampon>' + svg('amp') + 'add NAM amp</button>';
       else r += hzTile(amp, ' amp');
       r += hzGap('amp', '', n, 'post', cls);
       lq.forEach(b => { r += hzTile(b) + hzGap(b, '', n, 'post', cls); });
@@ -1425,7 +1430,7 @@ function renderFlowH(){
     h += hzGap('amp', '', 0, 'post', 'st') + hzSeq(sq, 'amp', 0, 'post', 'st');
   } else {
     h += hzGap('', '', 0, 'pre') + hzSeq(pre, '', 0, 'pre');
-    h += hzTile('amp', ' amp');
+    if (ampIn()) h += hzTile('amp', ' amp');
     if (inChain('amp2')) h += '<span class="hzl"></span>' + hzTile('amp2', ' amp');
     h += hzGap('amp', '', 0, 'post', stp ? 'st' : '') + hzSeq(post, 'amp', 0, 'post', stp ? 'st' : '');
   }
@@ -1460,6 +1465,7 @@ function renderFlowH(){
     F.querySelectorAll('[data-add]').forEach(e => e.onclick = () => justDragged() || openAdd(e.dataset.add, +e.dataset.lane, e.dataset.before));
     F.querySelectorAll('[data-paths]').forEach(e => e.onclick = () => setPaths(+e.dataset.paths));
     F.querySelectorAll('[data-amp2on]').forEach(e => e.onclick = () => setv('amp2.on', 1));
+    F.querySelectorAll('[data-ampon]').forEach(e => e.onclick = () => addAmp());
     F.querySelectorAll('[data-listv]').forEach(e => e.onclick = () => setListView(true));
   }
 }
@@ -1700,6 +1706,7 @@ async function doAdd(){
   const a = addAt(), b = a.sel;
   closeAdd();
   if (b === 'amp2'){ if (await setNow('amp2.on', 1)) { toast('Amp 2 added: loading…'); await reload(); } return; }
+  if (b === 'amp'){ await addAmp(); return; }
   const o = noAmp2(ORD.length ? ORD : defOrd()).filter(x => x !== b);
   let i = b === 'inz' ? 0 : (a.before ? o.indexOf(a.before) : (a.after ? o.indexOf(a.after) + 1 : 0));
   if (a.before && a.after && o.indexOf(a.after) >= 0 && o.indexOf(a.after) < i) i = o.indexOf(a.after) + 1;
@@ -1787,7 +1794,7 @@ function renderEditor(){
         '<span class="note">The footswitch on the pedal switches the marked blocks when Footswitch is set to Blocks (top of the Chain page). Hold it for mute.</span>';
     }
   }
-  if (b !== 'amp' && !ddiOn()) h += '<button class="danger" data-rm>' + (b === 'amp2' ? 'Remove Amp 2' : 'Remove from the chain') + '</button>';
+  if ((b !== 'amp' || useP('amp')) && !ddiOn()) h += '<button class="danger" data-rm>' + (b === 'amp2' ? 'Remove Amp 2' : b === 'amp' ? 'Remove the NAM amp from the chain' : 'Remove from the chain') + '</button>';
   E.innerHTML = h;
   E.querySelector('[data-x]').onclick = closeEditor;
   E.querySelectorAll('[data-t]').forEach(e => e.onclick = () => { edTab = e.dataset.t; renderEditor(); });
@@ -1854,6 +1861,11 @@ function routeHTML(b){
       '<span class="note">Both paths: before the split (mono, into both amps) or after the merge (stereo). Path 1 or 2: only on that amp\'s path.</span></div>';
   }
   return h;
+}
+async function addAmp(){                             /* v55b: l'ampli NAM torna nella catena, al suo posto */
+  if (useP('amp')) await setNow('amp.use', 1);
+  if (await setNow('amp.on', 1)) toast('NAM amp added');
+  await reload();
 }
 async function removeBlock(b){
   const sw = fsOf(b);
@@ -1979,7 +1991,7 @@ function renderPresetsTab(){
   $('#pbank').querySelectorAll('[data-bank]').forEach(e => e.onclick = () => { psBank = +e.dataset.bank; renderPresetsTab(); });
   $('#pgrid').innerHTML = Array.from({ length: a1 - a0 }, (_, j) => { const i = a0 + j, p = PS[i];
     return '<button class="ps' + (p ? '' : ' empty') + (i === psSel ? ' sel' : '') + (i === psCur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="' + (i === psSel) + '"><span class="n">' + String(i + 1).padStart(2, '0') + (i === psCur ? '<i class="led on"></i>' : '') + '</span><b class="ell">' + esc(p ? p.name : 'Empty') + '</b></button>'; }).join('');
-  $('#pgrid').querySelectorAll('.ps').forEach(e => { e.onclick = () => { psSel = +e.dataset.i; renderPresetsTab(); }; e.ondblclick = () => { if (PS[+e.dataset.i]) loadPreset(+e.dataset.i); }; });
+  $('#pgrid').querySelectorAll('.ps').forEach(e => { e.onclick = () => { psSel = +e.dataset.i; renderPresetsTab(); }; e.ondblclick = () => { if (PS[+e.dataset.i]) loadPreset(+e.dataset.i); else newPreset(+e.dataset.i); }; });
   $('#pload').disabled = !PS[psSel]; $('#pdel').disabled = !PS[psSel];
 }
 $('#pload').onclick = () => loadPreset(psSel);
