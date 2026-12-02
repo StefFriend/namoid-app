@@ -864,7 +864,7 @@ const BLK = {
   comp: {ab: 'COMP', c: 'dyn', i: 'comp', name: 'Compressor', d: 'Evens out the level: more sustain, softer peaks.'},
   drv:  {ab: 'DRIVE', c: 'drv', i: 'drv', name: 'Drive', d: 'Overdrive, distortion, fuzz or a clean boost.'},
   amp:  {ab: 'AMP', c: 'amp', i: 'amp', name: 'Amp', d: 'Your NAM capture.'},
-  ir:   {ab: 'CAB', c: 'ir', i: 'ir', name: 'Cab IR', d: 'Speaker cabinet. Not needed when the capture includes a cab.'},
+  ir:   {ab: 'CAB', c: 'ir', i: 'ir', name: 'Cab IR', d: 'Speaker cabinet: an IR you load, or Cab sim (cabinet, speaker and microphone you can move). Not needed when the capture includes a cab.'},
   eq:   {ab: 'EQ', c: 'eq', i: 'eq', name: 'EQ', d: 'Parametric (four bands) or graphic (ten bands) to shape bass, mids and treble.'},
   mod:  {ab: 'MOD', c: 'mod', i: 'mod', name: 'Modulation', d: 'Chorus, phaser, flanger, tremolo, vibrato and more.'},
   dly:  {ab: 'DELAY', c: 'dly', i: 'dly', name: 'Delay', d: 'Echoes: digital, analog, tape, ping-pong and more.'},
@@ -880,19 +880,22 @@ const BLK = {
   inz2: {ab: 'INPUT Z 2', c: 'aco', i: 'inz', name: 'Input Z 2', d: 'Dual DI, channel 2: input impedance for the instrument on IN2.'},
   gate2: {ab: 'GATE 2', c: 'dyn', i: 'gate', name: 'Gate 2', d: 'A second gate: for example the Noise gate before the amp and the Hiss reducer (its starting model) after it. In Dual DI it is the gate of channel 2.'},
   eq2: {ab: 'EQ 2', c: 'eq', i: 'eq', name: 'EQ 2', d: 'Dual DI, channel 2: parametric or graphic EQ.'},
-  rev2: {ab: 'REV 2', c: 'rev', i: 'rev', name: 'Reverb 2', d: 'Dual DI, channel 2: reverb.'}
+  rev2: {ab: 'REV 2', c: 'rev', i: 'rev', name: 'Reverb 2', d: 'Dual DI, channel 2: reverb.'},
+  camp: {ab: 'CLASSIC', c: 'amp', i: 'amp', name: 'Classic Amp', d: 'A tube amp without NAM: no added hiss and very light on the processor. Blackface, Plexi, AC30 or Hiwatt; Stack and Power mix them. Switch the NAM amp off and use this in its place, with a Cab sim or an IR after it.'},
+  camp2: {ab: 'CLASSIC 2', c: 'amp', i: 'amp', name: 'Classic Amp 2', d: 'A second Classic Amp: after the first, or on the other path for stereo.'}
 };
 /* Dual DI (firmware v54m): due strumenti separati, IN1 -> canale 1 -> OUT1, IN2 -> canale 2 -> OUT2 (o mix) */
 const DDI_ONLY = ['inz2', 'eq2', 'rev2'];     /* Gate 2 c'e' anche nella catena normale (firmware v54n) */
 const DDI_CH = [['inz', 'gate', 'acou', 'comp', 'eq', 'rev'], ['inz2', 'gate2', 'acou2', 'comp2', 'eq2', 'rev2']];
 const ddiOn = () => !!(PK['ddi'] && PK['ddi'].v > 0.5);
 const fsOn = b => !!(PK[b + '.fs'] && PK[b + '.fs'].v > 0.5);
+const isCabSim = b => { const m = PK[b + '.model']; return !!(m && Math.round(m.v) === 1); };   /* Cab IR: modello 1 = Cab sim (firmware v55a) */
 const PK_AC = 8;          /* Pickup sim: i primi 8 modelli sono acustiche */
 const STU_GRP = [['Spaces', 0, 6], ['Combined', 6, 9], ['Modulation', 9, 12], ['Dynamics', 12, 14], ['Saturation', 14, 17]];
-const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp2', 'ir', 'ir2', 'gate2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
+const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp2', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
 let ORD = [], PAIRS = [], LV = -1;
 /* ordine di partenza: solo i blocchi che il firmware ha (Acoustic dalla v48f) */
-const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'ir', 'ir2', 'gate2', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
+const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
 const defOrd = () => DEF_ALL.filter(b => b === 'amp' || hasBlk(b));
 const noAmp2 = o => o.filter(b => b !== 'amp2');
 /* Input Z resta sempre in testa: il firmware la rimette lui, l'app non la sposta */
@@ -924,6 +927,7 @@ function fmt(p, v){
 function short(b){
   if (b === 'amp'){ const c = CAPS[capAct]; return c ? c.name : 'no capture'; }
   if (b === 'amp2'){ const s = PK['amp2.cap'], c = s ? CAPS[Math.round(s.v)] : null; return c ? c.name : 'no capture'; }
+  if ((b === 'ir' || b === 'ir2') && isCabSim(b)){ const c = PK[b + '.cab'], sp = PK[b + '.spk']; return 'Cab sim' + (c ? ' · ' + fmt(c, c.v) : '') + (sp ? ' · ' + fmt(sp, sp.v) : ''); }
   if (b === 'ir' || b === 'ir2'){ const s = PK[b + '.slot'], c = s ? IRS[Math.round(s.v)] : null; return c ? c.name : 'no IR chosen'; }
   const m = modelP(b); return m ? fmt(m, m.v) : BLK[b].name;
 }
@@ -1657,6 +1661,8 @@ const addAt = () => {
   if (addCtx.sel === 'inz') return Object.assign({}, addCtx, { after: '', before: '', lane: 0, start: 1 });
   if (addCtx.sel === 'acou' || addCtx.sel === 'acou2') return Object.assign({}, addCtx, { after: 'gate', before: '', lane: 0, start: 1 });
   if (addCtx.sel === 'gate2') return Object.assign({}, addCtx, { after: 'amp', before: '', lane: 0 });   /* Hiss reducer: subito dopo l'ampli */
+  if (addCtx.sel === 'camp') return Object.assign({}, addCtx, { after: 'amp', before: '', lane: 0 });    /* Classic Amp: al posto del NAM */
+  if (addCtx.sel === 'camp2') return Object.assign({}, addCtx, { after: inChain('camp') ? 'camp' : 'amp', before: '', lane: 0 });
   /* il secondo di una coppia va subito dopo il primo, se c'e' (Compressor 2 dopo Compressor) */
   const q = pairOf(addCtx.sel);
   if (q && q[1] === addCtx.sel && q[0] !== 'amp' && inChain(q[0])) return Object.assign({}, addCtx, { after: q[0], before: '' });
@@ -1751,7 +1757,7 @@ function renderEditor(){
       if (capInfo.st2 === 2 && capInfo.msg2) h += '<span class="note" style="color:var(--bad)">' + esc(capInfo.msg2) + '</span>';
       else if (capInfo.st2 === 1) h += '<span class="note">Loading the capture…</span>';
     }
-    if (b === 'ir' || b === 'ir2'){
+    if ((b === 'ir' || b === 'ir2') && !isCabSim(b)){
       const sk = b + '.slot', cur = PK[sk] ? Math.round(PK[sk].v) : -1;
       const list = IRS.map((c, i) => c ? '<button class="radio' + (i === cur ? ' on' : '') + '" style="--c:var(--ir)" data-k="' + sk + '" data-v="' + i + '"><span class="dot"></span><span class="tx"><b class="ell">' + esc(c.name) + '</b><span>' + c.n + ' samples</span></span></button>' : '').join('');
       h += '<div class="list">' + (list || '<span class="note">No IRs: add one in Library › Cabs.</span>') + '</div>';
@@ -1765,6 +1771,8 @@ function renderEditor(){
     if (b === 'amp2' || (b === 'amp' && isOn('amp2'))) h += '<div class="warnbox">' + svg('info') + '<span>With Amp 2 on, both amps run the lighter A2-Lite model and Wi-Fi is not available (Bluetooth works). Switching Amp 2 on or off reloads the amps: half a second of silence.</span></div>';
     if (b !== 'amp2') h += exprHTML(b, kn);
     if (!kn.length && !mp && b === 'gate') h += '<span class="note">No settings.</span>';
+    if ((b === 'camp' || b === 'camp2') && PK[b + '.stk'] && Math.round(PK[b + '.stk'].v) === 2) h += '<span class="note">With the Vox stack, Middle does nothing (as on a real AC30).</span>';
+    if (b === 'camp' || b === 'camp2') h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
     h += '<span class="note">Drag a knob up or down. Long-press to type a value.</span>';
   }
   if (edTab === 'route') h += routeHTML(b);
