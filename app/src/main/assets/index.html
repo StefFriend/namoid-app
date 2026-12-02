@@ -158,6 +158,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .pairc .hd{display:flex;align-items:center;gap:6px}
 .pairc .hd b{font-family:'Space Grotesk';font-size:15px;flex:1}
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ddibar{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 6px}.ddibar .segw{flex:1;min-width:160px}
+.ddig{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.ddic{gap:8px;padding:12px;min-width:0}.ddic .mini{min-height:46px}.ddic .mini .tx{min-width:0;flex:1;display:flex;flex-direction:column}
 .mini{display:flex;align-items:center;gap:8px;padding:8px;border-radius:14px;background:var(--s3);border:1px dashed var(--dash);text-align:left;min-height:52px;min-width:0}
 .mini.on{background:var(--s2);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
 .mini .mi{width:30px;height:30px;flex:none;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--s2);color:var(--faint)}
@@ -608,6 +611,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <button class="hbtn sp" id="bord"><svg class="i" viewBox="0 0 24 24"><path d="M8 4v16M8 4 5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg>Reorder</button>
       <button class="hbtn sp prim" id="csave"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-6h8v6"/></svg>Save preset</button>
     </div>
+    <div id="ddimode"></div>
     <div class="ctip" id="ctip"></div>
     <div class="flow" id="flow" aria-label="Signal chain, from the guitar to the output"></div>
     <div class="spare" id="spare"></div>
@@ -852,7 +856,7 @@ let P = [], G = [], PK = {}, S = null, PS = [], psCur = -1, CAPS = [], capAct = 
 let started = false, dragging = null, pending = {}, timer = null, engCur = 0, view = 'play', psSel = -1, libTab = 'ps';
 const BLK = {
   inz:  {ab: 'INPUT Z', c: 'aco', i: 'inz', name: 'Input Z', d: 'Input impedance. Hear your pickups as they would sound into a fuzz, a wah, a vintage pedalboard or a line input: lower values soften the treble and the pickup resonance. Always first in the chain.'},
-  gate: {ab: 'GATE', c: 'dyn', i: 'gate', name: 'Noise gate', d: 'Silences hiss and hum when you stop playing.'},
+  gate: {ab: 'GATE', c: 'dyn', i: 'gate', name: 'Noise gate', d: 'Silences hiss and hum when you stop playing. The Hiss reducer model lowers only the hiss (a band you choose, 2.5 kHz by default) while you are not playing, and leaves the notes untouched: put it after the amp for the strongest effect.'},
   acou: {ab: 'PICKUP', c: 'aco', i: 'pkup', name: 'Pickup sim', d: 'Turns the pickup on your guitar into another one (humbucker, P-90, single coils, neck or bridge) or into an acoustic through its piezo. Blend mixes in your dry pickup.'},
   filt: {ab: 'FILTER', c: 'flt', i: 'filt', name: 'Filter', d: 'Wah with an expression pedal, auto-wah, envelope and step filters, bitcrusher and lo-fi radio or phone.'},
   vol:  {ab: 'VOLUME', c: 'vol', i: 'vol', name: 'Volume', d: 'Volume pedal for an expression pedal, or an automatic swell that fades every note in.'},
@@ -872,8 +876,17 @@ const BLK = {
   mod2: {ab: 'MOD 2', c: 'mod', i: 'mod', name: 'Modulation 2', d: 'A second modulation, after or beside the first.'},
   dly2: {ab: 'DELAY 2', c: 'dly', i: 'dly', name: 'Delay 2', d: 'A second delay, for example a dotted eighth beside the first.'},
   ir2:  {ab: 'CAB 2', c: 'ir', i: 'ir', name: 'Cab IR 2', d: 'A second cabinet, mixed with or beside the first.'},
-  amp2: {ab: 'AMP 2', c: 'amp', i: 'amp', name: 'Amp 2', d: 'A second NAM amp: beside the first (two paths, stereo) or after it.'}
+  amp2: {ab: 'AMP 2', c: 'amp', i: 'amp', name: 'Amp 2', d: 'A second NAM amp: beside the first (two paths, stereo) or after it.'},
+  inz2: {ab: 'INPUT Z 2', c: 'aco', i: 'inz', name: 'Input Z 2', d: 'Dual DI, channel 2: input impedance for the instrument on IN2.'},
+  gate2: {ab: 'GATE 2', c: 'dyn', i: 'gate', name: 'Gate 2', d: 'Dual DI, channel 2: noise gate or hiss reducer.'},
+  eq2: {ab: 'EQ 2', c: 'eq', i: 'eq', name: 'EQ 2', d: 'Dual DI, channel 2: parametric or graphic EQ.'},
+  rev2: {ab: 'REV 2', c: 'rev', i: 'rev', name: 'Reverb 2', d: 'Dual DI, channel 2: reverb.'}
 };
+/* Dual DI (firmware v54m): due strumenti separati, IN1 -> canale 1 -> OUT1, IN2 -> canale 2 -> OUT2 (o mix) */
+const DDI_ONLY = ['inz2', 'gate2', 'eq2', 'rev2'];
+const DDI_CH = [['inz', 'gate', 'acou', 'comp', 'eq', 'rev'], ['inz2', 'gate2', 'acou2', 'comp2', 'eq2', 'rev2']];
+const ddiOn = () => !!(PK['ddi'] && PK['ddi'].v > 0.5);
+const fsOn = b => !!(PK[b + '.fs'] && PK[b + '.fs'].v > 0.5);
 const PK_AC = 8;          /* Pickup sim: i primi 8 modelli sono acustiche */
 const STU_GRP = [['Spaces', 0, 6], ['Combined', 6, 9], ['Modulation', 9, 12], ['Dynamics', 12, 14], ['Saturation', 14, 17]];
 const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp2', 'ir', 'ir2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
@@ -883,7 +896,7 @@ const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv',
 const defOrd = () => DEF_ALL.filter(b => b === 'amp' || hasBlk(b));
 const noAmp2 = o => o.filter(b => b !== 'amp2');
 /* Input Z resta sempre in testa: il firmware la rimette lui, l'app non la sposta */
-const noFix = o => o.filter(b => b !== 'inz');
+const noFix = o => o.filter(b => b !== 'inz' && !DDI_ONLY.includes(b));
 const pairOf = b => PAIRS.find(x => x[0] === b || x[1] === b);
 const isPar = b => { const q = pairOf(b); return !!(q && PK[q[0] + '.par'] && PK[q[0] + '.par'].v > 0.5); };
 const cvar = b => 'var(--' + (BLK[b] ? BLK[b].c : 'fg') + ')';
@@ -912,8 +925,6 @@ function short(b){
   if (b === 'amp'){ const c = CAPS[capAct]; return c ? c.name : 'no capture'; }
   if (b === 'amp2'){ const s = PK['amp2.cap'], c = s ? CAPS[Math.round(s.v)] : null; return c ? c.name : 'no capture'; }
   if (b === 'ir' || b === 'ir2'){ const s = PK[b + '.slot'], c = s ? IRS[Math.round(s.v)] : null; return c ? c.name : 'no IR chosen'; }
-  if (b === 'gate') return 'Gate';
-  if (b === 'eq') return '4-band';
   const m = modelP(b); return m ? fmt(m, m.v) : BLK[b].name;
 }
 function blockSub(b){
@@ -1081,7 +1092,7 @@ const kept = new Set();
 const useP = b => PK[b + '.use'];
 const inChain = b => b === 'amp' || isOn(b) || (b !== 'amp2' && (fsOf(b).length > 0 || (useP(b) ? useP(b).v > 0.5 : kept.has(b))));
 function chainParts(){
-  const o = noAmp2(ORD.length ? ORD : defOrd()).filter(b => hasBlk(b)), ai = o.indexOf('amp');
+  const o = noAmp2(ORD.length ? ORD : defOrd()).filter(b => hasBlk(b) && !DDI_ONLY.includes(b)), ai = o.indexOf('amp');
   return { pre: o.slice(0, ai).filter(inChain), post: o.slice(ai + 1).filter(inChain), all: o };
 }
 
@@ -1095,6 +1106,11 @@ function meter(id, nid, db){
 }
 const mt = b => '<span class="mt' + (isOn(b) ? ' on' : '') + '" style="--c:' + cvar(b) + '" title="' + esc(BLK[b].name) + (isOn(b) ? '' : ' (bypassed)') + '">' + svg(BLK[b].i) + '</span>';
 function renderStrip(){
+  if (ddiOn()) {                                     /* Dual DI: una riga per canale */
+    const ln = c => '<span style="display:flex;gap:3px;align-items:center"><b class="g" style="font-size:10px;margin-right:4px">CH' + (c + 1) + '</b>' + DDI_CH[c].filter(b => hasBlk(b) && isOn(b)).map(mt).join('') + '</span>';
+    put($('#strip'), '<span class="col" style="gap:4px">' + ln(0) + ln(1) + '</span><span class="g" style="font-weight:700;font-size:11px;margin-left:auto">DUAL DI</span>');
+    return;
+  }
   const { pre, post } = chainParts(), D = dual(), am2 = isOn('amp2');
   let h = '<span style="color:var(--mut);display:flex">' + svg('input') + '</span>', st = false;
   const wire = () => '<span class="w' + (st ? ' st' : '') + '"></span>';
@@ -1243,8 +1259,47 @@ function seqHTML(list, st, lastAnchor, zone){
 }
 function renderChain(){
   const bs = PK['blk.size']; if (bs && bs.n) $('#rblk').textContent = bs.n[Math.round(bs.v)];
+  renderModeBar();
+  $('#bord').style.display = ddiOn() ? 'none' : '';
+  if (ddiOn()) { renderDdi(); return; }
   if (listView()) renderFlowList(); else renderFlowH();
   chainTail();
+}
+/* barra in alto: modo del preset (una catena o Dual DI) e funzione del footswitch del pedale */
+function renderModeBar(){
+  const M = $('#ddimode');
+  if (!PK['ddi']) { put(M, ''); return; }
+  const seg = (k, lab) => { const p = PK[k]; if (!p || !p.n) return ''; return '<div class="segw"><span>' + esc(lab) + '</span><div class="seg">' + p.n.map((n, i) => '<button class="' + (Math.round(p.v) === i ? 'on' : '') + '" data-mk="' + k + '" data-v="' + i + '">' + esc(n) + '</button>').join('') + '</div></div>'; };
+  if (put(M, '<div class="ddibar">' + seg('ddi', 'Mode') + seg('fsw.mode', 'Footswitch') + '</div>'))
+    M.querySelectorAll('[data-mk]').forEach(e => e.onclick = () => setv(e.dataset.mk, +e.dataset.v));
+}
+/* Dual DI: due colonne, un canale ciascuna. Tocca un blocco per modificarlo, il tasto lo accende o spegne. */
+function renderDdi(){
+  const F = $('#flow'); F.classList.remove('hz');
+  const ch = c => {
+    const n = c + 1, gk = c ? 'in.gain2' : 'in.gain', lv = 'ddi.lv' + n, mu = PK['ddi.mu' + n], ph = PK['ddi.ph' + n];
+    const rows = DDI_CH[c].filter(hasBlk).map(b => {
+      const on = isOn(b);
+      return '<div class="mini' + (on ? ' on' : '') + '" style="--c:' + cvar(b) + '" data-ed="' + b + '" role="button" tabindex="0"><span class="mi">' + svg(BLK[b].i) + '</span><span class="tx"><b class="ell">' + esc(BLK[b].name.replace(/ 2$/, '')) + '</b><span class="ell">' + esc(short(b)) + '</span></span>' +
+        (fsOn(b) ? '<span class="chip2" title="Built-in footswitch">FS</span>' : '') +
+        '<button class="pwr sm' + (on ? ' on' : '') + '" style="--c:' + cvar(b) + '" data-pw="' + b + '" aria-pressed="' + on + '" aria-label="' + esc(BLK[b].name) + ' on or off">' + svg('power') + '</button></div>';
+    }).join('');
+    return '<div class="card ddic"><div class="row"><b class="g" style="letter-spacing:1px">CH ' + n + '</b><span class="small mut sp">IN' + n + ' → ' + (PK['ddi.out'] && PK['ddi.out'].v > 0.5 ? 'OUT1 + OUT2' : 'OUT' + n) + '</span></div>' +
+      sliderHTML(gk, 'In gain', '0', '', '32 dB', 'var(--fg)') + rows + sliderHTML(lv, 'Level', '−60', '0', '+12 dB', 'var(--fg)') +
+      '<div class="seg"><button class="' + (ph && ph.v > 0.5 ? 'on' : '') + '" data-tk="ddi.ph' + n + '" aria-label="Invert phase">Ø Phase</button><button class="' + (mu && mu.v > 0.5 ? 'on' : '') + '" data-tk="ddi.mu' + n + '" aria-label="Mute">M Mute</button></div></div>';
+  };
+  const out = PK['ddi.out'];
+  let h = '<div class="ddig">' + ch(0) + ch(1) + '</div>';
+  if (out && out.n) h += '<div class="segw"><span>Outputs</span><div class="seg">' + out.n.map((n, i) => '<button class="' + (Math.round(out.v) === i ? 'on' : '') + '" data-mk="ddi.out" data-v="' + i + '">' + esc(i ? 'Mix on OUT1 + OUT2' : 'Separate · CH 1 → OUT1, CH 2 → OUT2') + '</button>').join('') + '</div></div>';
+  if (put(F, h)) {
+    F.querySelectorAll('[data-ed]').forEach(e => e.onclick = ev => { if (ev.target.closest('[data-pw]')) return; openEditor(e.dataset.ed); });
+    F.querySelectorAll('[data-pw]').forEach(e => e.onclick = ev => { ev.stopPropagation(); const p = onP(e.dataset.pw); if (p) setv(p.k, p.v > 0.5 ? 0 : 1); });
+    F.querySelectorAll('[data-tk]').forEach(e => e.onclick = () => { const p = PK[e.dataset.tk]; if (p) setv(p.k, p.v > 0.5 ? 0 : 1); });
+    F.querySelectorAll('[data-mk]').forEach(e => e.onclick = () => setv(e.dataset.mk, +e.dataset.v));
+    F.querySelectorAll('input[type=range][data-r]').forEach(r => { rangeFill(r); bindRange(r, r.dataset.r); });
+  }
+  put($('#ctip'), svg('info') + '<span>Two instruments, two separate channels. Tap a block to edit it, the power button switches it on or off. With Footswitch on Blocks, a tap on the pedal switches the blocks marked FS (set it in each block, Switch tab); hold it for mute.</span>');
+  put($('#spare'), '');
 }
 const listView = () => { try { return localStorage.getItem('chain.list') === '1'; } catch(e) { return false; } };
 function setListView(on){ try { localStorage.setItem('chain.list', on ? '1' : '0'); } catch(e) {} $('#flow')._h = null; renderChain(); }
@@ -1660,7 +1715,7 @@ function closeEditor(){ $('#esheet').classList.add('hid'); edB = null; refresh()
 $('#esheet').onclick = ev => { if (ev.target.id === 'esheet') closeEditor(); };
 function tabsFor(b){
   const t = [['sound', 'Sound']];
-  if (pairOf(b) || (dual() && PK[b + '.lane'])) t.push(['route', 'Routing']);
+  if (!ddiOn() && (pairOf(b) || (dual() && PK[b + '.lane']))) t.push(['route', 'Routing']);
   if (b !== 'amp') t.push(['switch', 'Switch']);
   return t;
 }
@@ -1717,8 +1772,13 @@ function renderEditor(){
     h += '<span style="font-size:13px;color:var(--mut)">Which footswitches turn ' + esc(M.name) + ' on and off</span><div class="fsp" style="--c:' + cvar(b) + '">' +
       'ABCD'.split('').map(k => '<button class="' + (sw.includes(k) ? 'on' : '') + '" data-fs="' + k + '" aria-pressed="' + sw.includes(k) + '">' + k + '</button>').join('') + '</div>' +
       '<span class="note">A switch can hold more than one block: they go on and off together.</span>';
+    if (PK[b + '.fs']) {
+      const v = fsOn(b);
+      h += '<div class="segw"><span>Built-in footswitch</span><div class="seg"><button class="' + (v ? '' : 'on') + '" data-k="' + b + '.fs" data-v="0">Not used</button><button class="' + (v ? 'on' : '') + '" data-k="' + b + '.fs" data-v="1">Switches it</button></div></div>' +
+        '<span class="note">The footswitch on the pedal switches the marked blocks when Footswitch is set to Blocks (top of the Chain page). Hold it for mute.</span>';
+    }
   }
-  if (b !== 'amp') h += '<button class="danger" data-rm>' + (b === 'amp2' ? 'Remove Amp 2' : 'Remove from the chain') + '</button>';
+  if (b !== 'amp' && !ddiOn()) h += '<button class="danger" data-rm>' + (b === 'amp2' ? 'Remove Amp 2' : 'Remove from the chain') + '</button>';
   E.innerHTML = h;
   E.querySelector('[data-x]').onclick = closeEditor;
   E.querySelectorAll('[data-t]').forEach(e => e.onclick = () => { edTab = e.dataset.t; renderEditor(); });
