@@ -878,21 +878,21 @@ const BLK = {
   ir2:  {ab: 'CAB 2', c: 'ir', i: 'ir', name: 'Cab IR 2', d: 'A second cabinet, mixed with or beside the first.'},
   amp2: {ab: 'AMP 2', c: 'amp', i: 'amp', name: 'Amp 2', d: 'A second NAM amp: beside the first (two paths, stereo) or after it.'},
   inz2: {ab: 'INPUT Z 2', c: 'aco', i: 'inz', name: 'Input Z 2', d: 'Dual DI, channel 2: input impedance for the instrument on IN2.'},
-  gate2: {ab: 'GATE 2', c: 'dyn', i: 'gate', name: 'Gate 2', d: 'Dual DI, channel 2: noise gate or hiss reducer.'},
+  gate2: {ab: 'GATE 2', c: 'dyn', i: 'gate', name: 'Gate 2', d: 'A second gate: for example the Noise gate before the amp and the Hiss reducer (its starting model) after it. In Dual DI it is the gate of channel 2.'},
   eq2: {ab: 'EQ 2', c: 'eq', i: 'eq', name: 'EQ 2', d: 'Dual DI, channel 2: parametric or graphic EQ.'},
   rev2: {ab: 'REV 2', c: 'rev', i: 'rev', name: 'Reverb 2', d: 'Dual DI, channel 2: reverb.'}
 };
 /* Dual DI (firmware v54m): due strumenti separati, IN1 -> canale 1 -> OUT1, IN2 -> canale 2 -> OUT2 (o mix) */
-const DDI_ONLY = ['inz2', 'gate2', 'eq2', 'rev2'];
+const DDI_ONLY = ['inz2', 'eq2', 'rev2'];     /* Gate 2 c'e' anche nella catena normale (firmware v54n) */
 const DDI_CH = [['inz', 'gate', 'acou', 'comp', 'eq', 'rev'], ['inz2', 'gate2', 'acou2', 'comp2', 'eq2', 'rev2']];
 const ddiOn = () => !!(PK['ddi'] && PK['ddi'].v > 0.5);
 const fsOn = b => !!(PK[b + '.fs'] && PK[b + '.fs'].v > 0.5);
 const PK_AC = 8;          /* Pickup sim: i primi 8 modelli sono acustiche */
 const STU_GRP = [['Spaces', 0, 6], ['Combined', 6, 9], ['Modulation', 9, 12], ['Dynamics', 12, 14], ['Saturation', 14, 17]];
-const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp2', 'ir', 'ir2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
+const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp2', 'ir', 'ir2', 'gate2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
 let ORD = [], PAIRS = [], LV = -1;
 /* ordine di partenza: solo i blocchi che il firmware ha (Acoustic dalla v48f) */
-const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'ir', 'ir2', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
+const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'ir', 'ir2', 'gate2', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
 const defOrd = () => DEF_ALL.filter(b => b === 'amp' || hasBlk(b));
 const noAmp2 = o => o.filter(b => b !== 'amp2');
 /* Input Z resta sempre in testa: il firmware la rimette lui, l'app non la sposta */
@@ -1656,6 +1656,7 @@ const addAt = () => {
   if (!addCtx.spare) return addCtx;
   if (addCtx.sel === 'inz') return Object.assign({}, addCtx, { after: '', before: '', lane: 0, start: 1 });
   if (addCtx.sel === 'acou' || addCtx.sel === 'acou2') return Object.assign({}, addCtx, { after: 'gate', before: '', lane: 0, start: 1 });
+  if (addCtx.sel === 'gate2') return Object.assign({}, addCtx, { after: 'amp', before: '', lane: 0 });   /* Hiss reducer: subito dopo l'ampli */
   /* il secondo di una coppia va subito dopo il primo, se c'e' (Compressor 2 dopo Compressor) */
   const q = pairOf(addCtx.sel);
   if (q && q[1] === addCtx.sel && q[0] !== 'amp' && inChain(q[0])) return Object.assign({}, addCtx, { after: q[0], before: '' });
