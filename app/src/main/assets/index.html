@@ -30,7 +30,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.35 Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-button{font:inherit;color:inherit;cursor:pointer;background:var(--s2);border:1px solid var(--line);border-radius:12px;min-height:40px;padding:0 12px}
+button,label.btn{font:inherit;color:inherit;cursor:pointer;background:var(--s2);border:1px solid var(--line);border-radius:12px;min-height:40px;padding:0 12px}
 button:disabled{opacity:.4;cursor:default}
 button.prim{background:var(--inv);color:var(--invfg);border-color:var(--inv);font-weight:700}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -315,6 +315,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .ps.sel{border:1.5px solid var(--fg)}
 .ps.cur{background:var(--s2)}
 .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bkp{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.acts2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.acts2>*{display:flex;align-items:center;justify-content:center;gap:6px}
 .acts button{height:46px;border-radius:14px;font-weight:600}
 .slist{display:flex;flex-direction:column;gap:6px}
 .slt{display:flex;align-items:center;gap:12px;min-height:52px;border-radius:14px;text-align:left}
@@ -652,6 +655,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <div id="pbank" class="col"></div>
       <div class="pgrid" id="pgrid"></div>
       <div class="acts"><button class="prim" id="pload">Load</button><button id="psave">Save here</button><button id="pdel">Delete</button></div>
+      <div class="bkp"><span class="small mut">Backup</span><div class="acts2"><button id="pbk"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Back up all</button><label class="btn" id="prs"><svg class="i" viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Restore…<input type="file" id="prsf" accept=".json,application/json" hidden></label></div><span class="note">Saves every preset to a file on the phone. Restore writes them back into the same slots.</span></div>
       <span class="note">Tap a slot to select it, double-tap to load it (an empty slot gives an empty chain). Saving stores the whole chain, the footswitch layout stays the same for all presets. The pedal remembers your last settings when you switch it off; loading another preset without saving leaves the old one as it was.</span>
     </div>
     <div id="lfiles" class="view" style="gap:12px">
@@ -2044,6 +2048,49 @@ function renderPresetsTab(){
   $('#pload').disabled = !PS[psSel]; $('#pdel').disabled = !PS[psSel];
 }
 $('#pload').onclick = () => loadPreset(psSel);
+/* v3.23: copia di sicurezza di tutti i preset in un file del telefono, e ripristino */
+const u8b64 = u8 => { let t = ''; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t); };
+const b64u8 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+let bkBusy = false;
+$('#pbk').onclick = async () => {
+  if (bkBusy) return;
+  const idx = PS.map((p, i) => p ? i : -1).filter(i => i >= 0);
+  if (!idx.length) { toast('No presets to back up'); return; }
+  bkBusy = true; const out = [];
+  try {
+    for (let k = 0; k < idx.length; k++){
+      toast('Reading preset ' + (k + 1) + ' of ' + idx.length + '…');
+      const d = await getj('/api/pexport?s=' + idx[k]);
+      if (d.d) out.push({ i: d.i, name: d.name, d: d.d });
+    }
+    const dt = new Date(), ymd = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    const txt = JSON.stringify({ app: 'Namoid', kind: 'presets', v: 1, date: dt.toISOString(), slots: out });
+    const name = 'namoid-presets-' + ymd + '.json';
+    if (window.NamoidBridge && NamoidBridge.saveFile) NamoidBridge.saveFile(name, txt);
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name; a.click(); toast(out.length + ' presets saved'); }
+    window.bkCount = out.length;
+  } catch(e) { toast('Backup stopped: ' + e.message); }
+  bkBusy = false;
+};
+window.nmSaved = ok => toast(ok > 0 ? (window.bkCount || 0) + ' presets saved to the phone' : ok < 0 ? "Couldn't write the file" : 'Backup not saved');
+$('#prsf').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || bkBusy) return;
+  let b;
+  try { b = JSON.parse(await f.text()); } catch(x) { toast("That file isn't a Namoid backup"); return; }
+  const sl = b && b.kind === 'presets' && Array.isArray(b.slots) ? b.slots.filter(x => x && Number.isInteger(x.i) && x.i >= 0 && x.i < PS.length && typeof x.d === 'string') : null;
+  if (!sl || !sl.length) { toast("That file isn't a Namoid backup"); return; }
+  const over = sl.filter(x => PS[x.i]).map(x => String(x.i + 1).padStart(2, '0'));
+  if (!confirm('Restore ' + sl.length + ' presets from ' + f.name + '?\n\n' + (over.length ? over.length + ' slots on the pedal will be overwritten (' + over.slice(0, 12).join(', ') + (over.length > 12 ? '…' : '') + ').' : 'No preset on the pedal will be overwritten.') + ' Slots that are empty in the file stay as they are.')) return;
+  bkBusy = true; let ok = 0, bad = 0;
+  for (let k = 0; k < sl.length; k++){
+    toast('Restoring preset ' + (k + 1) + ' of ' + sl.length + '…');
+    try { const r = await fetch('/api/pimport?s=' + sl[k].i, { method: 'POST', body: b64u8(sl[k].d) }); if (r.ok) ok++; else bad++; } catch(x) { bad++; }
+  }
+  try { const d = await getj('/api/presets'); PS = d.slots; psCur = d.cur; if (d.free_kb != null) psFree = d.free_kb; } catch(x) {}
+  bkBusy = false; refresh();
+  toast(ok + ' presets restored' + (bad ? ', ' + bad + " couldn't be written" : ''));
+};
 $('#psave').onclick = () => savePreset(psSel, false);
 $('#pdel').onclick = async () => {
   const p = PS[psSel]; if (!p || !confirm('Delete preset ' + (psSel + 1) + ' "' + p.name + '"?')) return;

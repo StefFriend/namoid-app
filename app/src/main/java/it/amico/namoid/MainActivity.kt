@@ -52,6 +52,7 @@ class MainActivity : Activity() {
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         const val REQ_PERM = 1
         const val REQ_FILE = 2
+        const val REQ_SAVE = 3
         const val ST_OFF = 0
         const val ST_BUSY = 1
         const val ST_READY = 2
@@ -77,6 +78,7 @@ class MainActivity : Activity() {
     private var chunkIdx = 0
     private val resp = ByteArrayOutputStream()
     private var fileCb: ValueCallback<Array<Uri>>? = null
+    private var saveText: String? = null   /* copia di sicurezza dei preset in attesa che si scelga dove salvarla */
     private lateinit var t3k: T3k
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -109,6 +111,17 @@ class MainActivity : Activity() {
 
     @Deprecated("API di sistema")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_SAVE) {
+            val u = if (resultCode == RESULT_OK) data?.data else null
+            val t = saveText
+            saveText = null
+            var ok = 0
+            if (u != null && t != null) {
+                ok = try { contentResolver.openOutputStream(u, "wt")?.use { it.write(t.toByteArray(Charsets.UTF_8)) }; 1 } catch (e: Exception) { -1 }
+            }
+            js("window.nmSaved && nmSaved($ok)")
+            return
+        }
         if (requestCode == REQ_FILE) {
             val u = if (resultCode == RESULT_OK) data?.data else null
             fileCb?.onReceiveValue(if (u != null) arrayOf(u) else null)
@@ -146,6 +159,13 @@ class MainActivity : Activity() {
         @JavascriptInterface fun t3kLoggedIn(): Boolean = t3k.loggedIn()
         @JavascriptInterface fun connect() { ui.post { wantConnected = true; ensurePermsAndConnect() } }
         /* tema della pagina: barre di sistema dello stesso colore, icone chiare o scure */
+        @JavascriptInterface fun saveFile(name: String, text: String) {
+            ui.post {
+                saveText = text
+                val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, name) }
+                try { startActivityForResult(i, REQ_SAVE) } catch (e: Exception) { saveText = null; js("window.nmSaved && nmSaved(-1)") }
+            }
+        }
         @JavascriptInterface fun theme(dark: Boolean) { ui.post { applyBars(dark) } }
         @JavascriptInterface fun request(id: Int, url: String, b64: String) {
             val path = url.replaceFirst(Regex("^https?://[^/]+"), "")
