@@ -559,6 +559,33 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 .ps.cur{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 22px color-mix(in srgb,var(--acc) calc(25% * var(--glow)),transparent),inset 0 1px 0 var(--edge)}
 :root:not([data-theme=light]){--kc1:#626A77;--kc2:#2E343D;--kc3:#181B21}
 .knob svg{width:68px;height:68px}
+
+/* v3.22: Play compatta, tutto senza scorrere */
+#v-play{gap:10px}
+#v-play .phead{padding:7px 8px;border-radius:20px}
+#v-play .phead .pname b{font-size:23px}
+#v-play .card{padding:10px 12px;gap:6px!important}
+#v-play .legend{display:none}
+.fs{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fsw{height:72px;padding:8px;border-radius:14px}
+.fsw .t{display:none}
+.fsw .k{width:22px;height:22px;font-size:12px}
+.fsw .n b{font-size:12px}
+.fsw .n span{font-size:10.5px}
+.quick{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.quick button{height:48px;border-radius:14px;font-size:11.5px}
+.quick button svg{width:18px;height:18px}
+#btap .bpm{font-family:var(--mono2);font-size:15px;font-weight:700;line-height:1}
+#btap.hit{background:color-mix(in srgb,var(--acc) 30%,var(--s1))}
+.meters.m1{grid-template-columns:auto 1fr auto auto 1fr auto;gap:6px 8px}
+.meters.m1 .num{min-width:34px}
+/* v3.22: un solo pulsante per aggiungere, poi il tipo */
+.spare{border:none;padding:0}
+.spare .addbig{width:100%;height:46px;border-radius:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.addcat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.addcat button{height:64px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;background:var(--s1);border:1px solid var(--line)}
+.addcat button svg{width:20px;height:20px;color:var(--c)}
+.addcat button .n{font-size:10.5px;color:var(--mut);font-weight:500}
 </style>
 </head>
 <body>
@@ -595,10 +622,11 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <button id="qtun"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 2v7.5a3.5 3.5 0 0 0 7 0V2M12 13v9"/></svg>Tuner</button>
       <button id="qsave"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-6h8v6"/></svg>Save</button>
       <button id="bmute" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg><span id="mutet">Mute</span></button>
+      <button id="btap" aria-label="Tap tempo"><b class="bpm" id="tbpm">–</b><span>Tap</span></button>
     </div>
-    <div class="card tapr hid" id="tapc"><button id="btap" aria-label="Tap tempo"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6l3 18H6zM12 17l4-9M8 13h8"/></svg>Tap</button><div class="tx"><b class="bpm" id="tbpm">–</b><span id="tsub">BPM · tap at least twice</span></div></div>
+    <div class="hid" id="tapc"><span id="tsub"></span></div>
     <div class="slider"><svg class="i" viewBox="0 0 24 24" style="color:var(--mut)"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6"/></svg><input type="range" id="vol" aria-label="Volume"><span class="v" id="volv">–</span></div>
-    <div class="meters" aria-label="Levels"><span>IN</span><div class="mseg" id="min"></div><span class="num" id="nin">–</span><span>OUT</span><div class="mseg" id="mout"></div><span class="num" id="nout">–</span></div>
+    <div class="meters m1" aria-label="Levels"><span>IN</span><div class="mseg" id="min"></div><span class="num" id="nin">–</span><span>OUT</span><div class="mseg" id="mout"></div><span class="num" id="nout">–</span></div>
   </section>
 
   <!-- CHAIN -->
@@ -653,6 +681,8 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <div class="segw"><span>Safety margin</span><div class="seg" id="slat"></div></div>
       <div class="optr"><div class="tx"><b>Steady power draw</b><span>Keeps the load constant: less tone in the input</span></div><button class="sw" id="scl" aria-label="Steady power draw"></button></div>
       <div class="optr" id="rnotch"><div class="tx"><b>6 kHz filter</b><span>Removes a faint 6 kHz whistle from the input</span></div><button class="sw" id="snotch" aria-label="6 kHz filter"></button></div>
+      <div class="optr" id="rhum"><div class="tx"><b>Noiseless single coil</b><span>Removes mains hum and buzz (50/60 Hz and harmonics) like hum-cancelling pickups; the notes stay untouched</span></div><button class="sw" id="shum" aria-label="Noiseless single coil"></button></div>
+      <div class="segw" id="rmains"><span>Mains</span><div class="seg"><button data-mains="0">50 Hz</button><button data-mains="1">60 Hz</button></div></div>
     </div>
     <div class="card hid" id="cusb">
       <div class="sec"><div class="si"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v15M12 3l-2.5 3h5zM12 14l-4-2.5V9M12 12l4-2V8M6.5 7.5h3v3h-3zM15 6.2a1.3 1.3 0 1 0 2 0 1.3 1.3 0 1 0-2 0M10 20a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg></div><div class="tx"><b>USB audio</b><span id="usbsub">Class compliant, micro-USB port · 48 kHz 24 bit</span></div></div>
@@ -878,7 +908,7 @@ const BLK = {
   ir2:  {ab: 'CAB 2', c: 'ir', i: 'ir', name: 'Cab IR 2', d: 'A second cabinet, mixed with or beside the first.'},
   amp2: {ab: 'AMP 2', c: 'amp', i: 'amp', name: 'Amp 2', d: 'A second NAM amp: beside the first (two paths, stereo) or after it.'},
   inz2: {ab: 'INPUT Z 2', c: 'aco', i: 'inz', name: 'Input Z 2', d: 'Dual DI, channel 2: input impedance for the instrument on IN2.'},
-  gate2: {ab: 'GATE 2', c: 'dyn', i: 'gate', name: 'Gate 2', d: 'A second gate: for example the Noise gate before the amp and the Hiss reducer (its starting model) after it. In Dual DI it is the gate of channel 2.'},
+  gate2: {ab: 'GATE 2', c: 'dyn', i: 'gate', name: 'Noise gate 2', d: 'A second gate: for example the Noise gate before the amp and the Hiss reducer (its starting model) after it. In Dual DI it is the gate of channel 2.'},
   eq2: {ab: 'EQ 2', c: 'eq', i: 'eq', name: 'EQ 2', d: 'Dual DI, channel 2: parametric or graphic EQ.'},
   rev2: {ab: 'REV 2', c: 'rev', i: 'rev', name: 'Reverb 2', d: 'Dual DI, channel 2: reverb.'},
   camp: {ab: 'CLASSIC', c: 'amp', i: 'amp', name: 'Classic Amp', d: 'A tube amp without NAM: no added hiss and very light on the processor. Blackface, Plexi, AC30 or Hiwatt; Stack and Power mix them. Switch the NAM amp off and use this in its place, with a Cab sim or an IR after it.'},
@@ -1181,7 +1211,7 @@ $('#bmute').onclick = async () => { try { await fetch('/api/mute'); } catch(e) {
 /* tap tempo: i tocchi si misurano qui (il ritardo di Wi-Fi e Bluetooth non conta), al pedale va la media */
 let taps = [];
 function renderTap(){
-  const t = PK['tempo']; $('#tapc').classList.toggle('hid', !t); if (!t) return;
+  const t = PK['tempo']; $('#btap').classList.toggle('hid', !t); if (!t) return;
   $('#tbpm').textContent = t.v > 0 ? (+t.v).toFixed(1) : '–';
   const sy = ['dly', 'dly2', 'mod', 'mod2'].filter(b => isOn(b) && PK[b + '.sync'] && PK[b + '.sync'].v > 0.5).map(b => BLK[b] ? BLK[b].name : b);
   $('#tsub').textContent = t.v > 0 ? 'BPM' + (sy.length ? ' · ' + sy.join(', ') + ' synced' : ' · delay set to the quarter note') : 'BPM · tap at least twice';
@@ -1362,15 +1392,13 @@ function renderFlowList(){
 }
 function chainTail(){
   const D = dual();
-  const tip = !listView() ? 'Left to right, guitar to output. Tap a block to select it, tap again to edit it; hold and drag to move it' + (D ? ', also between Path 1 and Path 2. Tap Merge for pan and balance.' : '.') + ' Drag a block to "Not in the chain" to remove it.' : (D ? 'Hold a block and drag it: into Path 1 or Path 2, or above the split / below the merge to share it. A path works with or without an amp.'
+  const tip = !listView() ? 'Left to right, guitar to output. Tap a block to select it, tap again to edit it; hold and drag to move it' + (D ? ', also between Path 1 and Path 2. Tap Merge for pan and balance.' : '.') + '' : (D ? 'Hold a block and drag it: into Path 1 or Path 2, or above the split / below the merge to share it. A path works with or without an amp.'
     : 'Hold a block and drag it to move it. "Split into two paths" gives two separate rigs, with or without amps.') +
-    ' The power button bypasses a block; drag it to "Not in the chain" to remove it.';
+    ' The power button bypasses a block; to remove it, open it and tap Remove (or drag it onto "Drop here to remove", which appears while you drag). Add block (at the bottom) adds one, type first.';
   put($('#ctip'), svg('move') + '<span>' + esc(tip) + (hasSnap() && SN.act >= 0 ? ' Changes go into snapshot ' + 'ABCD'[SN.act] + (SN.names[SN.act] ? ' (' + SN.names[SN.act] + ')' : '') + '.' : '') + '</span>');
   const sp = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b));
-  if (put($('#spare'), '<div class="row"><span class="cap sp">Not in the chain</span><button class="hbtn" id="spadd" style="height:32px;min-height:32px">Add</button></div><div class="chips">' +
-     '<span class="dzb rm">Drop here to remove</span>' + (sp.map(b => '<button class="sc" style="--c:' + cvar(b) + '" data-sp="' + b + '">' + svg(BLK[b].i) + esc(BLK[b].name) + '</button>').join('') || '<span class="note">Every block is in use.</span>') + '</div>')) {
-  $('#spadd').onclick = () => openAdd(lastAnchor(), 0, null, null, true);
-  $('#spare').querySelectorAll('[data-sp]').forEach(e => e.onclick = () => justDragged() || openAdd(lastAnchor(), 0, null, e.dataset.sp, true));
+  if (put($('#spare'), '<span class="dzb rm">Drop here to remove</span>' + (sp.length ? '<button class="hbtn addbig" id="spadd">' + svg('plus') + '<span>Add block</span></button>' : '<span class="note">Every block is in use.</span>'))) {
+  const ad = $('#spadd'); if (ad) ad.onclick = () => openAdd(lastAnchor(), 0, null, null, true);
   }
 }
 /* ===================== catena orizzontale =====================
@@ -1658,7 +1686,7 @@ let addCtx = null, abTap = { b: '', t: 0 };
 function openAdd(after, lane, before, pick, spare){
   const sp = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b));
   if (!sp.length) return toast('Every block is already in the chain');
-  addCtx = { after: after || '', lane: lane || 0, before: before || '', spare: !!spare, sel: pick && sp.includes(pick) ? pick : sp[0] };
+  addCtx = { after: after || '', lane: lane || 0, before: before || '', spare: !!spare, sel: pick && sp.includes(pick) ? pick : sp[0], cat: pick && sp.includes(pick) ? catOf(pick) : null };
   $('#asheet').classList.remove('hid'); renderAdd();
 }
 /* da "Not in the chain" senza un punto scelto: Acoustic va subito dopo l'ingresso (prima di tutto il resto), gli altri in fondo */
@@ -1683,14 +1711,35 @@ function addWhere(){
   if (a.after === 'amp') return dual() ? 'After the merge · stereo' : 'Right after the amp';
   return 'After ' + BLK[a.after].name;
 }
+/* v3.22: prima il tipo, poi il blocco */
+const ADD_CATS = [['inp', 'Input & guitar', ['inz', 'acou', 'acou2']], ['dyn', 'Dynamics', ['gate', 'gate2', 'comp', 'comp2']], ['drv', 'Drive', ['drv', 'drv2']],
+  ['amp', 'Amp', ['amp', 'amp2', 'camp', 'camp2']], ['cab', 'Cab', ['ir', 'ir2']], ['eq', 'EQ & filter', ['eq', 'filt']], ['mod', 'Modulation', ['mod', 'mod2']],
+  ['dly', 'Delay', ['dly', 'dly2']], ['rev', 'Reverb & studio', ['rev', 'stu', 'stu2']], ['utl', 'Utility', ['vol']]];
+const catOf = b => { const c = ADD_CATS.find(x => x[2].includes(b)); return c ? c[0] : 'utl'; };
 function renderAdd(){
-  const sp = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b)), a = addCtx;
-  const ok = b => !(a.lane && b === 'amp2');
-  $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><div class="tx"><b>Add a block</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
-    '<div class="addg">' + sp.filter(ok).map(b => '<button class="ab' + (b === a.sel ? ' on' : '') + '" style="--c:' + cvar(b) + '" data-b="' + b + '" aria-pressed="' + (b === a.sel) + '"><span class="t">' + svg(BLK[b].i) + '</span><b>' + esc(BLK[b].name) + '</b><span>' + esc(BLK[b].d) + '</span></button>').join('') + '</div>' +
+  const a = addCtx, ok = b => !(a.lane && b === 'amp2');
+  const all = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b) && ok(b));
+  if (!a.cat) {
+    $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><div class="tx"><b>Add block</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
+      '<div class="addcat">' + ADD_CATS.map(([k, n, bs]) => { const av = bs.filter(b => all.includes(b)), f = bs.find(b => BLK[b]) || 'vol';
+        return '<button data-cat="' + k + '" style="--c:' + cvar(f) + '"' + (av.length ? '' : ' disabled') + '>' + svg(BLK[f].i) + '<span>' + esc(n) + '</span><span class="n">' + (av.length ? av.length + ' available' : 'all in use') + '</span></button>'; }).join('') + '</div>';
+    $('#ain').querySelector('[data-x]').onclick = closeAdd;
+    $('#ain').querySelectorAll('[data-cat]').forEach(e => e.onclick = () => {
+      const c = ADD_CATS.find(x => x[0] === e.dataset.cat), av = c[2].filter(b => all.includes(b));
+      if (!av.length) return;
+      addCtx.cat = c[0]; addCtx.sel = av[0]; renderAdd();
+    });
+    return;
+  }
+  const cat = ADD_CATS.find(x => x[0] === a.cat);
+  const sp = all.filter(b => !cat || cat[2].includes(b));
+  if (!sp.includes(a.sel)) a.sel = sp[0];
+  $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><button class="close" data-back aria-label="Back to the types">' + svg('back') + '</button><div class="tx"><b>' + esc(cat ? cat[1] : 'Add block') + '</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
+    '<div class="addg">' + sp.map(b => '<button class="ab' + (b === a.sel ? ' on' : '') + '" style="--c:' + cvar(b) + '" data-b="' + b + '" aria-pressed="' + (b === a.sel) + '"><span class="t">' + svg(BLK[b].i) + '</span><b>' + esc(BLK[b].name) + '</b><span>' + esc(BLK[b].d) + '</span></button>').join('') + '</div>' +
     '<div class="row small mut">' + svg('info') + '<span class="sp">Double-tap a block to add it right away. Processor now ' + (S ? S.dsp : '–') + '%. If a block does not fit, the pedal says so and leaves it off.</span></div>' +
     '<button class="cta" id="adogo" style="--c:' + cvar(a.sel) + '">Add ' + esc(BLK[a.sel].name) + '</button>';
   $('#ain').querySelector('[data-x]').onclick = closeAdd;
+  $('#ain').querySelector('[data-back]').onclick = () => { addCtx.cat = null; renderAdd(); };
   /* un tocco sceglie, due tocchi ravvicinati sullo stesso blocco lo aggiungono subito */
   $('#ain').querySelectorAll('.ab').forEach(e => e.onclick = () => {
     const b = e.dataset.b, t = Date.now();
@@ -2425,6 +2474,10 @@ function renderSetup(){
   }
   const cl = PK['io.cl']; $('#scl').classList.toggle('on', !!(cl && cl.v > 0.5));
   const nt = PK['io.notch']; $('#rnotch').classList.toggle('hid', !nt); $('#snotch').classList.toggle('on', !!(nt && nt.v > 0.5));
+  const hm = PK['io.hum'], mn = PK['io.mains'];
+  $('#rhum').classList.toggle('hid', !hm); $('#shum').classList.toggle('on', !!(hm && hm.v > 0.5));
+  $('#rmains').classList.toggle('hid', !mn || !(hm && hm.v > 0.5));
+  if (mn) $('#rmains').querySelectorAll('[data-mains]').forEach(b => b.classList.toggle('on', Math.round(mn.v) === +b.dataset.mains));
   renderUsb();
   $('#rengv').textContent = isOn('amp2') ? 'Lite (two amps)' : engCur === 2 ? 'Lite' : 'Full';
   $('#rmidiv').textContent = MD ? MD.map.filter(Boolean).length + ' of ' + MD.map.length : '–';
@@ -2436,6 +2489,8 @@ $('#sgain').onchange = () => setTimeout(() => { if (dragging === 'in.gain') drag
 $('#boeq').onclick = () => { ['oeq.lo', 'oeq.mid', 'oeq.mf', 'oeq.hi'].forEach(k => { if (PK[k] && PK[k].v) setv(k, 0); }); setTimeout(() => { $('#soeq')._h = null; renderSetup(); }, 80); };
 $('#scl').onclick = () => { const p = PK['io.cl']; if (p) setv('io.cl', p.v > 0.5 ? 0 : 1); };
 $('#snotch').onclick = () => { const p = PK['io.notch']; if (p) setv('io.notch', p.v > 0.5 ? 0 : 1); };
+$('#shum').onclick = () => { const p = PK['io.hum']; if (p) setv('io.hum', p.v > 0.5 ? 0 : 1); };
+$('#rmains').querySelectorAll('[data-mains]').forEach(b => b.onclick = () => setv('io.mains', +b.dataset.mains));
 /* ---- scheda audio USB (firmware v53e): accesa o spenta dal riavvio, il resto subito ---- */
 let USB = null;
 async function loadUsb(){ try { USB = await getj('/api/usb'); if (view === 'setup' && !dragging) renderUsb(); } catch(e) {} }
