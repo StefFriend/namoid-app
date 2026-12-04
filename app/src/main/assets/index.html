@@ -886,7 +886,7 @@ const BLK = {
   inz:  {ab: 'INPUT Z', c: 'aco', i: 'inz', name: 'Input Z', d: 'Input impedance. Hear your pickups as they would sound into a fuzz, a wah, a vintage pedalboard or a line input: lower values soften the treble and the pickup resonance. Always first in the chain.'},
   gate: {ab: 'GATE', c: 'dyn', i: 'gate', name: 'Noise gate', d: 'Silences hiss and hum when you stop playing. The Hiss reducer model lowers only the hiss (a band you choose, 2.5 kHz by default) while you are not playing, and leaves the notes untouched: put it after the amp for the strongest effect.'},
   acou: {ab: 'PICKUP', c: 'aco', i: 'pkup', name: 'Pickup sim', d: 'Turns the pickup on your guitar into another one (humbucker, P-90, single coils, neck or bridge) or into an acoustic through its piezo. Blend mixes in your dry pickup.'},
-  filt: {ab: 'FILTER', c: 'flt', i: 'filt', name: 'Filter', d: 'Wah with an expression pedal, auto-wah, envelope and step filters, bitcrusher and lo-fi radio or phone.'},
+  filt: {ab: 'FILTER', c: 'flt', i: 'filt', name: 'Filter', d: 'Wah with an expression pedal, auto-wah, envelope and step filters, bitcrusher, lo-fi radio or phone, and Slack: the sound of a lower-tension string at the same pitch.'},
   vol:  {ab: 'VOLUME', c: 'vol', i: 'vol', name: 'Volume', d: 'Volume pedal for an expression pedal, or an automatic swell that fades every note in.'},
   stu:  {ab: 'STUDIO', c: 'stu', i: 'stu', name: 'Studio FX', d: 'One big algorithm at a time: huge spaces, echo into reverb, multi-tap, resonators, rich modulation, studio dynamics and saturation.'},
   comp: {ab: 'COMP', c: 'dyn', i: 'comp', name: 'Compressor', d: 'Evens out the level: more sustain, softer peaks.'},
@@ -1826,6 +1826,7 @@ function renderEditor(){
     if (b !== 'amp2') h += exprHTML(b, kn);
     if (!kn.length && !mp && b === 'gate') h += '<span class="note">No settings.</span>';
     if ((b === 'camp' || b === 'camp2') && PK[b + '.stk'] && Math.round(PK[b + '.stk'].v) === 2) h += '<span class="note">With the Vox stack, Middle does nothing (as on a real AC30).</span>';
+    if ((b === 'filt') && mp && mp.n[Math.round(mp.v)] === 'Slack') h += '<span class="note">Slack: each note starts slightly sharp and settles, like a looser string (up to 40 cents, more when you pick harder). Glide: how long it takes to settle. Soft: a gentler attack. Body: more fundamental, less sparkle. Sens: how hard a pick counts as a full one. Put it first in the chain, before drives and amp. Adds 1-4 ms of delay.</span>';
     if (b === 'camp' || b === 'camp2') h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
     h += '<span class="note">Drag a knob up or down. Long-press to type a value.</span>';
   }
