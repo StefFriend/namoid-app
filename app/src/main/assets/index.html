@@ -1518,11 +1518,13 @@ function dSrc(t){
   const e = t.closest('#flow [data-ed]:not([data-tab]), #spare [data-sp]');
   if (!e || t.closest('[data-pw]')) return null;
   const b = e.dataset.ed || e.dataset.sp;
-  if (!BLK[b] || b === 'amp') return null;
+  if (!BLK[b]) return null;
+  if (b === 'amp' && (!useP('amp') || ddiOn() || e.dataset.sp)) return null;   /* l'ampli NAM si trascina solo per toglierlo */
   return { el: e, b, spare: !!e.dataset.sp };
 }
 function slotOk(z){
   const b = DG.b;
+  if (b === 'amp') return false;                    /* niente spostamenti: l'ordine si cambia in Order */
   if (b === 'amp2') return z.dataset.after === 'amp' && !+z.dataset.lane;
   return true;
 }
@@ -1574,7 +1576,7 @@ function dHit(){
   DG.gh.style.display = 'none'; const e = document.elementFromPoint(x, y); DG.gh.style.display = '';
   let tg = null;
   if (e){
-    const tw = e.closest('.tw');
+    const tw = DG.b === 'amp' ? null : e.closest('.tw');
     if (tw) tg = { kind: 'twin', el: tw };
     else if (e.closest('#spare')) tg = DG.spare ? null : { kind: 'rm', el: $('#spare') };
     else {
@@ -1609,6 +1611,7 @@ function whereTxt(t){
 }
 function dHint(t){
   const n = BLK[DG.b].name;
+  if (!t && DG.b === 'amp') return 'Drop it on "Drop here to remove" to take the NAM amp out of the chain';
   if (!t) return DG.b === 'amp2' ? 'Drop Amp 2 on Amp for two paths, or right after Amp for series'
     : n + ': drop it on a gap' + (twinOk() ? ', or on ' + BLK[DG.twin].name + ' to run them side by side' : '');
   if (t.kind === 'rm') return 'Remove ' + n + ' from the chain';
