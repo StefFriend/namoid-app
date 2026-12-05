@@ -1825,9 +1825,11 @@ function renderEditor(){
     if (b === 'amp2' || (b === 'amp' && isOn('amp2'))) h += '<div class="warnbox">' + svg('info') + '<span>With Amp 2 on, both amps run the lighter A2-Lite model and Wi-Fi is not available (Bluetooth works). Switching Amp 2 on or off reloads the amps: half a second of silence.</span></div>';
     if (b !== 'amp2') h += exprHTML(b, kn);
     if (!kn.length && !mp && b === 'gate') h += '<span class="note">No settings.</span>';
-    if ((b === 'camp' || b === 'camp2') && PK[b + '.stk'] && Math.round(PK[b + '.stk'].v) === 2) h += '<span class="note">With the Vox stack, Middle does nothing (as on a real AC30).</span>';
+    const isAcAmp = (b === 'camp' || b === 'camp2') && mp && mp.n[Math.round(mp.v)] === 'Acoustic';
+    if (isAcAmp) h += '<span class="note">Acoustic: a clean, full-range amp for acoustic guitar that also suits a clean electric. Mode: Acoustic = wide twin-cone speaker with air on top; Electric = the top closes like a guitar speaker, for jazz-style cleans. Gain 5 is unity and stays clean; above it the preamp rounds off the loudest peaks. Mid Freq moves the Middle band from 300 Hz to 3 kHz. Color: scooped mids with extra presence. Notch: anti-feedback filter from 80 to 400 Hz (0 = off). The speaker is built in: leave the Cab block off.</span>';
+    if (!isAcAmp && (b === 'camp' || b === 'camp2') && PK[b + '.stk'] && Math.round(PK[b + '.stk'].v) === 2) h += '<span class="note">With the Vox stack, Middle does nothing (as on a real AC30).</span>';
     if ((b === 'filt') && mp && mp.n[Math.round(mp.v)] === 'Slack') h += '<span class="note">Slack: each note starts slightly sharp and settles, like a looser string (up to 40 cents, more when you pick harder). Glide: how long it takes to settle. Soft: a gentler attack. Body: more fundamental, less sparkle. Sens: how hard a pick counts as a full one. Put it first in the chain, before drives and amp. Adds 1-4 ms of delay.</span>';
-    if (b === 'camp' || b === 'camp2') h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
+    if (!isAcAmp && (b === 'camp' || b === 'camp2')) h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
     h += '<span class="note">Drag a knob up or down. Long-press to type a value.</span>';
   }
   if (edTab === 'route') h += routeHTML(b);
