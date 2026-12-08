@@ -1307,7 +1307,10 @@ function renderModeBar(){
   const M = $('#ddimode');
   if (!PK['ddi']) { put(M, ''); return; }
   const seg = (k, lab) => { const p = PK[k]; if (!p || !p.n) return ''; return '<div class="segw"><span>' + esc(lab) + '</span><div class="seg">' + p.n.map((n, i) => '<button class="' + (Math.round(p.v) === i ? 'on' : '') + '" data-mk="' + k + '" data-v="' + i + '">' + esc(n) + '</button>').join('') + '</div></div>'; };
-  if (put(M, '<div class="ddibar">' + seg('ddi', 'Mode') + seg('fsw.mode', 'Footswitch') + '</div>'))
+  const FSW_HELP = ['Press: mute on/off.', 'Press: switches the blocks you marked in their Switch tab · hold: mute.', 'Press in time to set the tempo of delays and modulations · hold: mute.',
+    'Press: tuner on/off (in Dual DI two tuners, one per input, split screen) · hold: mute.', 'Press: record › play › overdub · double press: stop · hold 1 s: undo the last overdub · hold 2.5 s: clear.'];
+  const fm = PK['fsw.mode'], fh = fm ? FSW_HELP[Math.round(fm.v)] || '' : '';
+  if (put(M, '<div class="ddibar">' + seg('ddi', 'Mode') + seg('fsw.mode', 'What the pedal footswitch does') + (fh ? '<span class="note" style="flex-basis:100%">' + esc(fh) + '</span>' : '') + '</div>'))
     M.querySelectorAll('[data-mk]').forEach(e => e.onclick = () => setv(e.dataset.mk, +e.dataset.v));
 }
 /* Dual DI: due colonne, un canale ciascuna. Tocca un blocco per modificarlo, il tasto lo accende o spegne. */
@@ -1717,12 +1720,48 @@ function addWhere(){
 /* v3.22: prima il tipo, poi il blocco */
 const ADD_CATS = [['inp', 'Input & guitar', ['inz', 'acou', 'acou2']], ['dyn', 'Dynamics', ['gate', 'gate2', 'comp', 'comp2']], ['drv', 'Drive', ['drv', 'drv2']],
   ['amp', 'Amp', ['amp', 'amp2', 'camp', 'camp2']], ['cab', 'Cab', ['ir', 'ir2']], ['eq', 'EQ & filter', ['eq', 'filt']], ['mod', 'Modulation', ['mod', 'mod2']],
-  ['dly', 'Delay', ['dly', 'dly2']], ['rev', 'Reverb', ['rev', 'stu', 'stu2']], ['utl', 'Utility', ['vol']]];
+  ['dly', 'Delay', ['dly', 'dly2']], ['rev', 'Reverb', ['rev', 'rev2']], ['utl', 'Utility', ['vol']]];
 const catOf = b => { const c = ADD_CATS.find(x => x[2].includes(b)); return c ? c[0] : 'utl'; };
 /* v3.27: un blocco e il suo doppio sono la stessa voce ("Drive"): disponibile se uno dei due e' libero, grigia se no */
 const famOf = b => b === 'camp2' ? 'camp' : b.replace(/2$/, '');
 /* v3.27: gli algoritmi Studio FX dentro le categorie, con l'asterisco (qualita' superiore, piu' DSP); indice = modello del firmware */
-const STU_CAT = {rev: [0, 1, 2, 3, 4, 5, 6], dly: [8], mod: [9, 10, 11], eq: [7, 14, 15], dyn: [12, 13], drv: [16]};
+/* v3.28: gli algoritmi Studio FX sono modelli dei blocchi normali (con l'asterisco). Famiglia di ogni modello Studio
+   (indice = modello del firmware): Deep Space, Echoverb, Dualverb, Mangled, Tremverb, Reverse, Spacetime, Resonator,
+   Multi Tap, Tri Chorus, Undulator, Mod Filter, EQ Comp, Multiband, Sculpt, Crush Drive, Tape Sat */
+const STU_FAM = ['rev', 'dly', 'rev', 'rev', 'rev', 'rev', 'dly', 'filt', 'dly', 'mod', 'mod', 'filt', 'comp', 'comp', 'eq', 'drv', 'drv'];
+const STU_ORIG = {stu: Object.assign({}, BLK.stu), stu2: Object.assign({}, BLK.stu2)};
+const isStu = b => b === 'stu' || b === 'stu2';
+const stuFam = b => { const m = PK[b + '.model']; return STU_FAM[m ? Math.round(m.v) : 0] || 'rev'; };
+const famKey = b => isStu(b) ? stuFam(b) : famOf(b);
+/* un blocco Studio si mostra come la sua famiglia (nome, colore, icona) */
+function syncStu(){
+  ['stu', 'stu2'].forEach(b => { const f = BLK[stuFam(b)]; if (!f) return; BLK[b] = Object.assign({}, STU_ORIG[b], {ab: f.ab, c: f.c, i: f.i, name: f.name, d: f.d}); });
+}
+/* sostituisce il blocco 'from' con 'to' nello stesso punto della catena, con il modello scelto */
+async function swapBlock(from, to, mi){
+  try {
+    const o = noAmp2(ORD.length ? ORD : defOrd()).filter(x => x !== to), i = o.indexOf(from);
+    o.splice(i < 0 ? o.length : i, 0, to);
+    if (o.join() !== noAmp2(ORD).join()) { const d = await getj('/api/order?o=' + o.join(',')); if (!d.ok) return toast(d.err || 'Not changed'); }
+    await reload();
+    await setNow(to + '.model', mi);
+    if (dual() && PK[from + '.lane'] && PK[to + '.lane']) await setNow(to + '.lane', Math.round(PK[from + '.lane'].v));
+    await setNow(from + '.on', 0);
+    if (!await setNow(to + '.on', 1)) { await setNow(from + '.on', 1); await reload(); return toast('Not enough DSP for this model'); }
+    if (useP(from)) await setNow(from + '.use', 0);
+    if (useP(to)) await setNow(to + '.use', 1);
+    kept.delete(from);
+    await reload(); openEditor(to);
+  } catch(e) { toast('Not changed: check the connection'); }
+}
+async function pickModel(b, kind, i){
+  if (kind === 'n' && !isStu(b)) { setv(b + '.model', i); return renderEditor(); }
+  if (kind === 's' && isStu(b)) { setv(b + '.model', i); return renderEditor(); }
+  if (kind === 's') { const sb = stuFree(); if (!sb) return toast('Two studio-quality (*) effects are already in use'); return swapBlock(b, sb, i); }
+  const f = stuFam(b), nb = [f, f + '2'].find(x => hasBlk(x) && !inChain(x));
+  if (!nb) return toast('Both ' + BLK[f].name + ' blocks are already in the chain');
+  return swapBlock(b, nb, i);
+}
 const stuName = i => { const m = PK['stu.model']; return m && m.names && m.names[i] ? m.names[i] : 'Studio ' + (i + 1); };
 const stuFree = () => ['stu', 'stu2'].find(b => hasBlk(b) && !inChain(b));
 function renderAdd(){
@@ -1730,13 +1769,13 @@ function renderAdd(){
   const all = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b) && ok(b));
   if (!a.cat) {
     $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><div class="tx"><b>Add block</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
-      '<div class="addcat">' + ADD_CATS.map(([k, n, bs]) => { const av = [...new Set(bs.filter(b => all.includes(b) && !b.startsWith('stu')).map(famOf))], ns = stuFree() ? (STU_CAT[k] || []).length : 0, f = bs.find(b => BLK[b]) || 'vol';
+      '<div class="addcat">' + ADD_CATS.map(([k, n, bs]) => { const av = [...new Set(bs.filter(b => all.includes(b) && !b.startsWith('stu')).map(famOf))], ns = 0, f = bs.find(b => BLK[b] && !b.startsWith('stu')) || 'vol';
         const tot = av.length + ns;
         return '<button data-cat="' + k + '" style="--c:' + cvar(f) + '"' + (tot ? '' : ' disabled') + '>' + svg(BLK[f].i) + '<span>' + esc(n) + '</span><span class="n">' + (tot ? tot + ' available' : 'all in use') + '</span></button>'; }).join('') + '</div>';
     $('#ain').querySelector('[data-x]').onclick = closeAdd;
     $('#ain').querySelectorAll('[data-cat]').forEach(e => e.onclick = () => {
       const c = ADD_CATS.find(x => x[0] === e.dataset.cat), av = c[2].filter(b => all.includes(b) && !b.startsWith('stu'));
-      const st = stuFree() && (STU_CAT[c[0]] || []).length ? 'stu:' + STU_CAT[c[0]][0] : '';
+      const st = '';
       if (!av.length && !st) return;
       addCtx.cat = c[0]; addCtx.sel = av[0] || st; renderAdd();
     });
@@ -1746,8 +1785,6 @@ function renderAdd(){
   /* una voce per famiglia: il primo libero dei due; grigia se sono tutti e due nella catena */
   const fams = [...new Set((cat ? cat[2] : ADD_ORDER).filter(b => hasBlk(b) && !b.startsWith('stu') && ok(b)).map(famOf))];
   const items = fams.map(f => { const free = (cat ? cat[2] : ADD_ORDER).filter(b => famOf(b) === f && all.includes(b)); return {b: free[0] || f, free: !!free.length}; });
-  const sf = stuFree();
-  (STU_CAT[a.cat] || []).forEach(i => items.push({b: 'stu:' + i, free: !!sf, stu: i}));
   const sp = items.filter(x => x.free).map(x => x.b);
   if (!sp.includes(a.sel)) a.sel = sp[0];
   const selB = (a.sel || '').startsWith('stu:') ? 'stu' : a.sel;
@@ -1757,7 +1794,6 @@ function renderAdd(){
       const nm = st ? stuName(x.stu) + ' *' : BLK[x.b].name, d = st ? 'Studio quality: a richer algorithm that uses more of the processor.' : (x.free ? BLK[x.b].d : 'Already in the chain' + (famOf(x.b) !== x.b || BLK[x.b + '2'] ? ' (both)' : '') + '.');
       return '<button class="ab' + (x.b === a.sel ? ' on' : '') + '" style="--c:' + cvar(bb) + '" data-b="' + x.b + '" aria-pressed="' + (x.b === a.sel) + '"' + (x.free ? '' : ' disabled') + '><span class="t">' + svg(BLK[bb].i) + '</span><b>' + esc(nm) + '</b><span>' + esc(d) + '</span></button>'; }).join('') + '</div>' +
     '<div class="row small mut">' + svg('info') + '<span class="sp">Double-tap a block to add it right away. Processor now ' + (S ? S.dsp : '–') + '%. If a block does not fit, the pedal says so and leaves it off.</span></div>' +
-    '<div class="row small mut"><span class="sp">* Studio quality: richer, uses more of the processor.</span></div>' +
     '<button class="cta" id="adogo" style="--c:' + cvar(selB) + '">Add ' + esc(selName) + '</button>';
   $('#ain').querySelector('[data-x]').onclick = closeAdd;
   $('#ain').querySelector('[data-back]').onclick = () => { addCtx.cat = null; renderAdd(); };
@@ -1830,9 +1866,13 @@ function renderEditor(){
       const all = mp.n.map((_, i) => i);
       h += '<div class="segw"><span>Electric pickups</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(all.slice(PK_AC)) + '</div></div>' +
            '<div class="segw"><span>Acoustic, through its piezo</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(all.slice(0, PK_AC)) + '</div></div>';
-    } else if (mp && (b === 'stu' || b === 'stu2') && mp.n.length >= 17){
-      /* Studio FX: algoritmi per famiglia */
-      h += STU_GRP.map(([t, a, z]) => '<div class="segw"><span>' + t + '</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(mp.n.map((_, i) => i).slice(a, z)) + '</div></div>').join('');
+    } else if (mp && (isStu(b) || STU_FAM.includes(famKey(b))) && PK['stu.model'] && PK['stu.model'].n) {
+      /* v3.28: modelli del blocco + algoritmi Studio della stessa famiglia (*: qualita' superiore, piu' DSP) */
+      const f = famKey(b), nb = isStu(b) ? f : b, np = PK[nb + '.model'], sp = PK['stu.model'], cur = Math.round(mp.v);
+      const ch = (kind, i, nm, on) => '<button class="chip' + (on ? ' on' : '') + '" data-mx="' + kind + '" data-v="' + i + '">' + esc(nm) + '</button>';
+      const nn = np && np.n ? np.n.map((n, i) => ch('n', i, n, !isStu(b) && cur === i)).join('') : '';
+      const ss = STU_FAM.map((x, i) => x === f ? ch('s', i, sp.n[i] + ' *', isStu(b) && cur === i) : '').join('');
+      h += '<div class="models" style="--c:' + cvar(b) + '">' + nn + ss + '</div><span class="note">* Studio quality: a richer algorithm that uses more of the processor (at most two in a preset).</span>';
     } else if (mp) h += '<div class="models" style="--c:' + cvar(b) + '">' + chipsOf(mp.n.map((_, i) => i)) + '</div>';
     if (b === 'amp') h += capList('amp.cap', capAct, isOn('amp2'));
     if (b === 'amp2') {
@@ -1880,6 +1920,7 @@ function renderEditor(){
   E.querySelectorAll('.knob').forEach(el => { knobSet(el, PK[el.dataset.k]); bindKnob(el); });
   E.querySelectorAll('[data-tog]').forEach(e => e.onclick = () => { const p = onP(b); setv(p.k, p.v > 0.5 ? 0 : 1); renderEditor(); });
   E.querySelectorAll('button[data-k]').forEach(e => e.onclick = () => { setv(e.dataset.k, +e.dataset.v); renderEditor(); });
+  E.querySelectorAll('button[data-mx]').forEach(e => e.onclick = () => pickModel(b, e.dataset.mx, +e.dataset.v));
   E.querySelectorAll('[data-cap]').forEach(e => e.onclick = () => { const k = e.closest('[data-ck]').dataset.ck; if (k === 'amp.cap') selectCap(+e.dataset.cap); else setv(k, +e.dataset.cap); renderEditor(); });
   E.querySelectorAll('[data-eng]').forEach(e => e.onclick = () => switchEngine(+e.dataset.eng));
   E.querySelectorAll('[data-fs]').forEach(e => e.onclick = async () => { await assignToggle(e.dataset.fs, b); renderEditor(); });
@@ -2755,7 +2796,7 @@ function refresh(){
   if (!$('#psheet').classList.contains('hid')) renderPsheet();
 }
 async function reload(){
-  try { const d = await getj('/api/params'); G = d.groups; P = d.params; PK = {}; P.forEach(p => PK[p.k] = p);
+  try { const d = await getj('/api/params'); G = d.groups; P = d.params; PK = {}; P.forEach(p => PK[p.k] = p); syncStu();
     ORD = Array.isArray(d.order) ? d.order : []; PAIRS = Array.isArray(d.pairs) ? d.pairs : []; if (d.lv !== undefined) LV = d.lv;
     refresh(); if (edB && !dragging) renderEditor(); } catch(e) {}
 }
