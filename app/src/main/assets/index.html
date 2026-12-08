@@ -252,6 +252,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .ab .t{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
 .ab .t svg{width:24px;height:24px}
 .ab b{font-family:'Space Grotesk';font-size:15px}
+.ab[disabled]{opacity:.38;filter:grayscale(1)}
+.tin2{margin-top:8px;font-family:'Space Grotesk';font-size:22px;text-align:center}.tin2 sub{font-size:12px}
 .ab span{font-size:11.5px;color:var(--mut);line-height:1.4}
 .ab.on{background:var(--s2);border:1.5px solid var(--c);box-shadow:0 0 20px color-mix(in srgb,var(--c) calc(20% * var(--glow)),transparent)}
 .cta{height:54px;border-radius:16px;border:none;font-size:15px;font-weight:700;background:var(--c,var(--inv));color:var(--onacc)}
@@ -771,7 +773,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       </svg>
     </div>
     <div class="tnote"><b id="tnote">–</b><span id="toct"></span></div>
-    <div class="tcents" id="tcents">Play a string</div>
+    <div class="tcents" id="tcents">Play a string</div><div id="tin2" class="tin2 hid"></div>
     <div class="thz" id="thz">&nbsp;</div>
     <div class="strings" id="tstr"></div>
   </div>
@@ -885,32 +887,32 @@ let started = false, dragging = null, pending = {}, timer = null, engCur = 0, vi
 const BLK = {
   inz:  {ab: 'INPUT Z', c: 'aco', i: 'inz', name: 'Input Z', d: 'Input impedance. Hear your pickups as they would sound into a fuzz, a wah, a vintage pedalboard or a line input: lower values soften the treble and the pickup resonance. Always first in the chain.'},
   gate: {ab: 'GATE', c: 'dyn', i: 'gate', name: 'Noise gate', d: 'Silences hiss and hum when you stop playing. The Hiss reducer model lowers only the hiss (a band you choose, 2.5 kHz by default) while you are not playing, and leaves the notes untouched: put it after the amp for the strongest effect.'},
-  acou: {ab: 'PICKUP', c: 'aco', i: 'pkup', name: 'Pickup sim', d: 'Turns the pickup on your guitar into another one (humbucker, P-90, single coils, neck or bridge) or into an acoustic through its piezo. Blend mixes in your dry pickup.'},
-  filt: {ab: 'FILTER', c: 'flt', i: 'filt', name: 'Filter', d: 'Wah with an expression pedal, auto-wah, envelope and step filters, bitcrusher, lo-fi radio or phone, and Slack: the sound of a lower-tension string at the same pitch.'},
+  acou: {ab: 'PICKUP', c: 'aco', i: 'pkup', name: 'Pickup sim', d: 'Turns the pickup on your guitar into another one (humbucker, P-90, single coils, neck or bridge) or into an acoustic through its piezo. Source Piezo: plug in an acoustic with its own piezo and get a fuller, less quacky sound. Blend mixes in your dry pickup.'},
+  filt: {ab: 'FILTER', c: 'flt', i: 'filt', name: 'Filter', d: 'Wah with an expression pedal, auto-wah, envelope and step filters, bitcrusher, lo-fi radio or phone, Slack (a lower-tension string at the same pitch), Vowel (talking formant filter) and Synth (octave synth).'},
   vol:  {ab: 'VOLUME', c: 'vol', i: 'vol', name: 'Volume', d: 'Volume pedal for an expression pedal, or an automatic swell that fades every note in.'},
   stu:  {ab: 'STUDIO', c: 'stu', i: 'stu', name: 'Studio FX', d: 'One big algorithm at a time: huge spaces, echo into reverb, multi-tap, resonators, rich modulation, studio dynamics and saturation.'},
   comp: {ab: 'COMP', c: 'dyn', i: 'comp', name: 'Compressor', d: 'Evens out the level: more sustain, softer peaks.'},
-  drv:  {ab: 'DRIVE', c: 'drv', i: 'drv', name: 'Drive', d: 'Overdrive, distortion, fuzz or a clean boost.'},
+  drv:  {ab: 'DRIVE', c: 'drv', i: 'drv', name: 'Drive', d: 'Overdrive, distortion, fuzz (also germanium) or a clean boost.'},
   amp:  {ab: 'AMP', c: 'amp', i: 'amp', name: 'Amp', d: 'Your NAM capture.'},
   ir:   {ab: 'CAB', c: 'ir', i: 'ir', name: 'Cab IR', d: 'Speaker cabinet: an IR you load, or Cab sim (cabinet, speaker and microphone you can move). Not needed when the capture includes a cab.'},
   eq:   {ab: 'EQ', c: 'eq', i: 'eq', name: 'EQ', d: 'Parametric (four bands) or graphic (ten bands) to shape bass, mids and treble.'},
-  mod:  {ab: 'MOD', c: 'mod', i: 'mod', name: 'Modulation', d: 'Chorus, phaser, flanger, tremolo, vibrato and more.'},
+  mod:  {ab: 'MOD', c: 'mod', i: 'mod', name: 'Modulation', d: 'Chorus, phaser, flanger, tremolo, vibrato, detune, pitch shift and more.'},
   dly:  {ab: 'DELAY', c: 'dly', i: 'dly', name: 'Delay', d: 'Echoes: digital, analog, tape, ping-pong and more.'},
   rev:  {ab: 'REV', c: 'rev', i: 'rev', name: 'Reverb', d: 'Space: room, hall, plate, spring, shimmer, freeze, bloom, gated.'},
-  acou2: {ab: 'PICKUP 2', c: 'aco', i: 'pkup', name: 'Pickup sim 2', d: 'A second pickup sim: one per path (for example acoustic on Path 1, humbucker on Path 2), or beside the first.'},
-  stu2: {ab: 'STUDIO 2', c: 'stu', i: 'stu', name: 'Studio FX 2', d: 'A second Studio FX: one per path, after the first, or beside it.'},
-  comp2: {ab: 'COMP 2', c: 'dyn', i: 'comp', name: 'Compressor 2', d: 'A second compressor: one per path, or stacked after the first.'},
-  drv2: {ab: 'DRIVE 2', c: 'drv', i: 'drv', name: 'Drive 2', d: 'A second drive: stack it, or run it beside Drive.'},
-  mod2: {ab: 'MOD 2', c: 'mod', i: 'mod', name: 'Modulation 2', d: 'A second modulation, after or beside the first.'},
-  dly2: {ab: 'DELAY 2', c: 'dly', i: 'dly', name: 'Delay 2', d: 'A second delay, for example a dotted eighth beside the first.'},
-  ir2:  {ab: 'CAB 2', c: 'ir', i: 'ir', name: 'Cab IR 2', d: 'A second cabinet, mixed with or beside the first.'},
-  amp2: {ab: 'AMP 2', c: 'amp', i: 'amp', name: 'Amp 2', d: 'A second NAM amp: beside the first (two paths, stereo) or after it.'},
-  inz2: {ab: 'INPUT Z 2', c: 'aco', i: 'inz', name: 'Input Z 2', d: 'Dual DI, channel 2: input impedance for the instrument on IN2.'},
-  gate2: {ab: 'GATE 2', c: 'dyn', i: 'gate', name: 'Noise gate 2', d: 'A second gate: for example the Noise gate before the amp and the Hiss reducer (its starting model) after it. In Dual DI it is the gate of channel 2.'},
-  eq2: {ab: 'EQ 2', c: 'eq', i: 'eq', name: 'EQ 2', d: 'Dual DI, channel 2: parametric or graphic EQ.'},
-  rev2: {ab: 'REV 2', c: 'rev', i: 'rev', name: 'Reverb 2', d: 'Dual DI, channel 2: reverb.'},
-  camp: {ab: 'CLASSIC', c: 'amp', i: 'amp', name: 'Classic Amp', d: 'A tube amp without NAM: no added hiss and very light on the processor. Blackface, Plexi, AC30 or Hiwatt; Stack and Power mix them. Switch the NAM amp off and use this in its place, with a Cab sim or an IR after it.'},
-  camp2: {ab: 'CLASSIC 2', c: 'amp', i: 'amp', name: 'Classic Amp 2', d: 'A second Classic Amp: after the first, or on the other path for stereo.'}
+  acou2: {ab: 'PICKUP', c: 'aco', i: 'pkup', name: 'Pickup sim', d: 'A second pickup sim: one per path (for example acoustic on Path 1, humbucker on Path 2), or beside the first.'},
+  stu2: {ab: 'STUDIO', c: 'stu', i: 'stu', name: 'Studio FX', d: 'A second Studio FX: one per path, after the first, or beside it.'},
+  comp2: {ab: 'COMP', c: 'dyn', i: 'comp', name: 'Compressor', d: 'A second compressor: one per path, or stacked after the first.'},
+  drv2: {ab: 'DRIVE', c: 'drv', i: 'drv', name: 'Drive', d: 'A second drive: stack it, or run it beside Drive.'},
+  mod2: {ab: 'MOD', c: 'mod', i: 'mod', name: 'Modulation', d: 'A second modulation, after or beside the first.'},
+  dly2: {ab: 'DELAY', c: 'dly', i: 'dly', name: 'Delay', d: 'A second delay, for example a dotted eighth beside the first.'},
+  ir2: {ab: 'CAB', c: 'ir', i: 'ir', name: 'Cab IR', d: 'A second cabinet, mixed with or beside the first.'},
+  amp2: {ab: 'AMP', c: 'amp', i: 'amp', name: 'Amp', d: 'A second NAM amp: beside the first (two paths, stereo) or after it.'},
+  inz2: {ab: 'INPUT Z', c: 'aco', i: 'inz', name: 'Input Z', d: 'Dual DI, channel 2: input impedance for the instrument on IN2.'},
+  gate2: {ab: 'GATE', c: 'dyn', i: 'gate', name: 'Noise gate', d: 'A second gate: for example the Noise gate before the amp and the Hiss reducer (its starting model) after it. In Dual DI it is the gate of channel 2.'},
+  eq2: {ab: 'EQ', c: 'eq', i: 'eq', name: 'EQ', d: 'Dual DI, channel 2: parametric or graphic EQ.'},
+  rev2: {ab: 'REV', c: 'rev', i: 'rev', name: 'Reverb', d: 'Dual DI, channel 2: reverb.'},
+  camp: {ab: 'CLASSIC', c: 'amp', i: 'amp', name: 'Classic Amp', d: 'A tube amp without NAM: no added hiss and very light on the processor. Blackface, Plexi, AC30, Hiwatt, Tweed or High Gain; Stack and Power mix them. Switch the NAM amp off and use this in its place, with a Cab sim or an IR after it.'},
+  camp2: {ab: 'CLASSIC', c: 'amp', i: 'amp', name: 'Classic Amp', d: 'A second Classic Amp: after the first, or on the other path for stereo.'}
 };
 /* Dual DI (firmware v54m): due strumenti separati, IN1 -> canale 1 -> OUT1, IN2 -> canale 2 -> OUT2 (o mix) */
 const DDI_ONLY = ['inz2', 'eq2', 'rev2'];     /* Gate 2 c'e' anche nella catena normale (firmware v54n) */
@@ -1503,7 +1505,7 @@ async function setPaths(on){
   reload();
 }
 function lastAnchor(){ const { post } = chainParts(); return post.length ? post[post.length - 1] : 'amp'; }
-function fmtBal(v){ const r = Math.round(v); return r === 50 ? '50 / 50' : r < 50 ? 'more Amp' : 'more Amp 2'; }
+function fmtBal(v){ const r = Math.round(v); return r === 50 ? '50 / 50' : r < 50 ? 'more first amp' : 'more second amp'; }
 function panTxt(){ const a = PK['amp.pan1'], b = PK['amp.pan2']; if (!a || !b) return 'Path 1 left, path 2 right'; const s = v => v < -30 ? 'left' : v > 30 ? 'right' : 'center'; return 'Path 1 ' + s(a.v) + ', path 2 ' + s(b.v); }
 $('#bord').onclick = openOrder;
 $('#csave').onclick = () => openPresets('save');
@@ -1604,7 +1606,7 @@ function dHit(){
   $('#dhintt').textContent = dHint(tg);
 }
 function whereTxt(t){
-  const amp = t.lane === 2 ? 'Amp 2' : 'Amp';
+  const amp = 'Amp';
   if (t.lane) return 'Path ' + t.lane + ' · ' + (t.zone === 'pre' ? 'before ' : 'after ') + amp + (t.lane === 1 ? ' (left)' : ' (right)');
   if (dual()) return t.zone === 'pre' ? 'Before the split · into both paths' : 'After the merge · both paths, stereo';
   return t.zone === 'pre' ? 'Before the amp · mono' : 'After the amp';
@@ -1616,7 +1618,7 @@ function dHint(t){
     : n + ': drop it on a gap' + (twinOk() ? ', or on ' + BLK[DG.twin].name + ' to run them side by side' : '');
   if (t.kind === 'rm') return 'Remove ' + n + ' from the chain';
   if (t.kind === 'twin') return DG.b === 'amp2' ? 'Two paths: Amp left, Amp 2 right' : n + ' beside ' + BLK[DG.twin].name + ': same input, then mixed';
-  if (DG.b === 'amp2') return 'Amp 2 after Amp, in series (one line)';
+  if (DG.b === 'amp2') return 'Second amp after the first, in series (one line)';
   return n + ' → ' + whereTxt(t);
 }
 function dClean(){
@@ -1646,15 +1648,15 @@ async function dropOn(b, t, fromSpare){
   try {
     if (b === 'inz' && t.kind !== 'rm' && !fromSpare){ refresh(); return toast('Input Z is always first, right at the guitar input'); }
     if (t.kind === 'rm'){
-      if (b === 'amp2'){ await setNow('amp2.on', 0); await reload(); return toast('Amp 2 removed: one amp again'); }
+      if (b === 'amp2'){ await setNow('amp2.on', 0); await reload(); return toast('Second amp removed: one amp again'); }
       return removeBlock(b);
     }
     if (b === 'amp2'){
       const par = t.kind === 'twin' ? 1 : 0;
       if (PK['amp.par'] && Math.round(PK['amp.par'].v) !== par && !await setNow('amp.par', par)) return reload();
-      if (!isOn('amp2')) { if (!await setNow('amp2.on', 1)) return reload(); toast('Amp 2: loading…'); }
+      if (!isOn('amp2')) { if (!await setNow('amp2.on', 1)) return reload(); toast('Second amp: loading…'); }
       await reload();
-      return toast(par ? 'Two paths: Amp left, Amp 2 right' : 'Amp 2 after Amp, in series');
+      return toast(par ? 'Two paths: one amp per side' : 'Second amp after the first, in series');
     }
     const q = pairOf(b), tw = twinOf(b);
     const old = noAmp2(ORD.length ? ORD : defOrd()), cur = old.indexOf(b), o = old.filter(x => x !== b);
@@ -1715,34 +1717,52 @@ function addWhere(){
 /* v3.22: prima il tipo, poi il blocco */
 const ADD_CATS = [['inp', 'Input & guitar', ['inz', 'acou', 'acou2']], ['dyn', 'Dynamics', ['gate', 'gate2', 'comp', 'comp2']], ['drv', 'Drive', ['drv', 'drv2']],
   ['amp', 'Amp', ['amp', 'amp2', 'camp', 'camp2']], ['cab', 'Cab', ['ir', 'ir2']], ['eq', 'EQ & filter', ['eq', 'filt']], ['mod', 'Modulation', ['mod', 'mod2']],
-  ['dly', 'Delay', ['dly', 'dly2']], ['rev', 'Reverb & studio', ['rev', 'stu', 'stu2']], ['utl', 'Utility', ['vol']]];
+  ['dly', 'Delay', ['dly', 'dly2']], ['rev', 'Reverb', ['rev', 'stu', 'stu2']], ['utl', 'Utility', ['vol']]];
 const catOf = b => { const c = ADD_CATS.find(x => x[2].includes(b)); return c ? c[0] : 'utl'; };
+/* v3.27: un blocco e il suo doppio sono la stessa voce ("Drive"): disponibile se uno dei due e' libero, grigia se no */
+const famOf = b => b === 'camp2' ? 'camp' : b.replace(/2$/, '');
+/* v3.27: gli algoritmi Studio FX dentro le categorie, con l'asterisco (qualita' superiore, piu' DSP); indice = modello del firmware */
+const STU_CAT = {rev: [0, 1, 2, 3, 4, 5, 6], dly: [8], mod: [9, 10, 11], eq: [7, 14, 15], dyn: [12, 13], drv: [16]};
+const stuName = i => { const m = PK['stu.model']; return m && m.names && m.names[i] ? m.names[i] : 'Studio ' + (i + 1); };
+const stuFree = () => ['stu', 'stu2'].find(b => hasBlk(b) && !inChain(b));
 function renderAdd(){
   const a = addCtx, ok = b => !(a.lane && b === 'amp2');
   const all = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b) && ok(b));
   if (!a.cat) {
     $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><div class="tx"><b>Add block</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
-      '<div class="addcat">' + ADD_CATS.map(([k, n, bs]) => { const av = bs.filter(b => all.includes(b)), f = bs.find(b => BLK[b]) || 'vol';
-        return '<button data-cat="' + k + '" style="--c:' + cvar(f) + '"' + (av.length ? '' : ' disabled') + '>' + svg(BLK[f].i) + '<span>' + esc(n) + '</span><span class="n">' + (av.length ? av.length + ' available' : 'all in use') + '</span></button>'; }).join('') + '</div>';
+      '<div class="addcat">' + ADD_CATS.map(([k, n, bs]) => { const av = [...new Set(bs.filter(b => all.includes(b) && !b.startsWith('stu')).map(famOf))], ns = stuFree() ? (STU_CAT[k] || []).length : 0, f = bs.find(b => BLK[b]) || 'vol';
+        const tot = av.length + ns;
+        return '<button data-cat="' + k + '" style="--c:' + cvar(f) + '"' + (tot ? '' : ' disabled') + '>' + svg(BLK[f].i) + '<span>' + esc(n) + '</span><span class="n">' + (tot ? tot + ' available' : 'all in use') + '</span></button>'; }).join('') + '</div>';
     $('#ain').querySelector('[data-x]').onclick = closeAdd;
     $('#ain').querySelectorAll('[data-cat]').forEach(e => e.onclick = () => {
-      const c = ADD_CATS.find(x => x[0] === e.dataset.cat), av = c[2].filter(b => all.includes(b));
-      if (!av.length) return;
-      addCtx.cat = c[0]; addCtx.sel = av[0]; renderAdd();
+      const c = ADD_CATS.find(x => x[0] === e.dataset.cat), av = c[2].filter(b => all.includes(b) && !b.startsWith('stu'));
+      const st = stuFree() && (STU_CAT[c[0]] || []).length ? 'stu:' + STU_CAT[c[0]][0] : '';
+      if (!av.length && !st) return;
+      addCtx.cat = c[0]; addCtx.sel = av[0] || st; renderAdd();
     });
     return;
   }
   const cat = ADD_CATS.find(x => x[0] === a.cat);
-  const sp = all.filter(b => !cat || cat[2].includes(b));
+  /* una voce per famiglia: il primo libero dei due; grigia se sono tutti e due nella catena */
+  const fams = [...new Set((cat ? cat[2] : ADD_ORDER).filter(b => hasBlk(b) && !b.startsWith('stu') && ok(b)).map(famOf))];
+  const items = fams.map(f => { const free = (cat ? cat[2] : ADD_ORDER).filter(b => famOf(b) === f && all.includes(b)); return {b: free[0] || f, free: !!free.length}; });
+  const sf = stuFree();
+  (STU_CAT[a.cat] || []).forEach(i => items.push({b: 'stu:' + i, free: !!sf, stu: i}));
+  const sp = items.filter(x => x.free).map(x => x.b);
   if (!sp.includes(a.sel)) a.sel = sp[0];
+  const selB = (a.sel || '').startsWith('stu:') ? 'stu' : a.sel;
+  const selName = (a.sel || '').startsWith('stu:') ? stuName(+a.sel.slice(4)) + ' *' : BLK[a.sel].name;
   $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><button class="close" data-back aria-label="Back to the types">' + svg('back') + '</button><div class="tx"><b>' + esc(cat ? cat[1] : 'Add block') + '</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
-    '<div class="addg">' + sp.map(b => '<button class="ab' + (b === a.sel ? ' on' : '') + '" style="--c:' + cvar(b) + '" data-b="' + b + '" aria-pressed="' + (b === a.sel) + '"><span class="t">' + svg(BLK[b].i) + '</span><b>' + esc(BLK[b].name) + '</b><span>' + esc(BLK[b].d) + '</span></button>').join('') + '</div>' +
+    '<div class="addg">' + items.map(x => { const st = x.stu !== undefined, bb = st ? 'stu' : x.b;
+      const nm = st ? stuName(x.stu) + ' *' : BLK[x.b].name, d = st ? 'Studio quality: a richer algorithm that uses more of the processor.' : (x.free ? BLK[x.b].d : 'Already in the chain' + (famOf(x.b) !== x.b || BLK[x.b + '2'] ? ' (both)' : '') + '.');
+      return '<button class="ab' + (x.b === a.sel ? ' on' : '') + '" style="--c:' + cvar(bb) + '" data-b="' + x.b + '" aria-pressed="' + (x.b === a.sel) + '"' + (x.free ? '' : ' disabled') + '><span class="t">' + svg(BLK[bb].i) + '</span><b>' + esc(nm) + '</b><span>' + esc(d) + '</span></button>'; }).join('') + '</div>' +
     '<div class="row small mut">' + svg('info') + '<span class="sp">Double-tap a block to add it right away. Processor now ' + (S ? S.dsp : '–') + '%. If a block does not fit, the pedal says so and leaves it off.</span></div>' +
-    '<button class="cta" id="adogo" style="--c:' + cvar(a.sel) + '">Add ' + esc(BLK[a.sel].name) + '</button>';
+    '<div class="row small mut"><span class="sp">* Studio quality: richer, uses more of the processor.</span></div>' +
+    '<button class="cta" id="adogo" style="--c:' + cvar(selB) + '">Add ' + esc(selName) + '</button>';
   $('#ain').querySelector('[data-x]').onclick = closeAdd;
   $('#ain').querySelector('[data-back]').onclick = () => { addCtx.cat = null; renderAdd(); };
   /* un tocco sceglie, due tocchi ravvicinati sullo stesso blocco lo aggiungono subito */
-  $('#ain').querySelectorAll('.ab').forEach(e => e.onclick = () => {
+  $('#ain').querySelectorAll('.ab:not([disabled])').forEach(e => e.onclick = () => {
     const b = e.dataset.b, t = Date.now();
     addCtx.sel = b;
     if (abTap.b === b && t - abTap.t < 450) { abTap.b = ''; doAdd(); return; }
@@ -1753,9 +1773,15 @@ function renderAdd(){
 function closeAdd(){ $('#asheet').classList.add('hid'); }
 $('#asheet').onclick = ev => { if (ev.target.id === 'asheet') closeAdd(); };
 async function doAdd(){
+  if ((addCtx.sel || '').startsWith('stu:')) {          /* v3.27: algoritmo Studio scelto da una categoria */
+    const mi = +addCtx.sel.slice(4), sb = stuFree();
+    if (!sb) { closeAdd(); return toast('Both Studio FX blocks are already in the chain'); }
+    addCtx.sel = sb;
+    await setNow(sb + '.model', mi);
+  }
   const a = addAt(), b = a.sel;
   closeAdd();
-  if (b === 'amp2'){ if (await setNow('amp2.on', 1)) { toast('Amp 2 added: loading…'); await reload(); } return; }
+  if (b === 'amp2'){ if (await setNow('amp2.on', 1)) { toast('Second amp added: loading…'); await reload(); } return; }
   if (b === 'amp'){ await addAmp(); return; }
   const o = noAmp2(ORD.length ? ORD : defOrd()).filter(x => x !== b);
   let i = b === 'inz' ? 0 : (a.before ? o.indexOf(a.before) : (a.after ? o.indexOf(a.after) + 1 : 0));
@@ -1847,7 +1873,7 @@ function renderEditor(){
         '<span class="note">The footswitch on the pedal switches the marked blocks when Footswitch is set to Blocks (top of the Chain page). Hold it for mute.</span>';
     }
   }
-  if ((b !== 'amp' || useP('amp')) && !ddiOn()) h += '<button class="danger" data-rm>' + (b === 'amp2' ? 'Remove Amp 2' : b === 'amp' ? 'Remove the NAM amp from the chain' : 'Remove from the chain') + '</button>';
+  if ((b !== 'amp' || useP('amp')) && !ddiOn()) h += '<button class="danger" data-rm>' + (b === 'amp2' ? 'Remove this amp' : b === 'amp' ? 'Remove the NAM amp from the chain' : 'Remove from the chain') + '</button>';
   E.innerHTML = h;
   E.querySelector('[data-x]').onclick = closeEditor;
   E.querySelectorAll('[data-t]').forEach(e => e.onclick = () => { edTab = e.dataset.t; renderEditor(); });
@@ -1864,6 +1890,7 @@ function renderEditor(){
   const rm = E.querySelector('[data-rm]'); if (rm) rm.onclick = () => removeBlock(b);
   const xa = E.querySelector('[data-xadd]'); if (xa) xa.onclick = () => exprAdd(E.querySelector('[data-xk]').value);
   E.querySelectorAll('[data-xdel]').forEach(e => e.onclick = async () => { await midiApi('/api/mididel?i=' + e.dataset.xdel); renderEditor(); });
+  expShapeWire(E, renderEditor);
 }
 /* pedale d'espressione: una voce MIDI "Parameter" continua su una manopola del blocco */
 function exprHTML(b, kn){
@@ -1872,10 +1899,29 @@ function exprHTML(b, kn){
   const learning = MD && MD.learn >= 0 && MD.map[MD.learn] && MD.map[MD.learn].a === 1 && kn.some(p => p.k === MD.map[MD.learn].k);
   const def = (kn.find(p => /\.pedal$/.test(p.k)) || kn[0]).k;
   return '<div class="segw"><span>Expression pedal</span>' +
-    maps.map(([m, i]) => '<div class="row" style="gap:8px"><b class="sp small">' + (MTYPE[m.t] || 'CC') + ' ' + m.n + ' → ' + esc((PK[m.k] || {}).l || m.k) + '</b><button class="del" data-xdel="' + i + '" aria-label="Remove">✕</button></div>').join('') +
+    maps.map(([m, i]) => '<div class="row" style="gap:8px"><b class="sp small">' + (MTYPE[m.t] || 'CC') + ' ' + m.n + ' → ' + esc((PK[m.k] || {}).l || m.k) + '</b><button class="del" data-xdel="' + i + '" aria-label="Remove">✕</button></div>' + expShapeHTML(m, i)).join('') +
     '<div class="row" style="gap:8px"><select class="xk sp" data-xk aria-label="Parameter">' + kn.map(p => '<option value="' + p.k + '"' + (p.k === def ? ' selected' : '') + '>' + esc(p.l) + '</option>').join('') + '</select>' +
     '<button data-xadd class="' + (learning ? 'learn' : '') + '">' + (learning ? 'Move the pedal…' : 'Assign a pedal') + '</button></div>' +
     '<span class="note">A pedal in the EXP jack (TRS cable) or any MIDI expression pedal. Tap Assign, then move the pedal from heel to toe: it sweeps the parameter from its minimum to its maximum.</span></div>';
+}
+/* pedale d'espressione: curva, inversione e intervallo del parametro (firmware v55m) */
+const XCURVE = ['Linear', 'Slow start', 'Fast start', 'S-curve'];
+function expShapeHTML(m, i){
+  const lo = Math.round((m.lo ?? 0) * 100), hi = Math.round((m.hi ?? 1) * 100);
+  return '<div class="row xshape" style="gap:8px;flex-wrap:wrap">' +
+    '<select data-xcv="' + i + '" aria-label="Curve">' + XCURVE.map((t, j) => '<option value="' + j + '"' + ((m.cv || 0) === j ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' +
+    '<label class="small" style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-xinv="' + i + '"' + (m.inv ? ' checked' : '') + '>Reverse</label>' +
+    '<label class="small">Heel <input type="number" min="0" max="100" step="1" value="' + lo + '" data-xlo="' + i + '" style="width:58px" aria-label="Parameter at heel (%)">%</label>' +
+    '<label class="small">Toe <input type="number" min="0" max="100" step="1" value="' + hi + '" data-xhi="' + i + '" style="width:58px" aria-label="Parameter at toe (%)">%</label></div>' +
+    '<span class="note">Reverse: heel = ' + hi + '%, toe = ' + lo + '% of the parameter.</span>';
+}
+function expShapeWire(E, after){
+  const go = async (i, q) => { await midiApi('/api/midiset?i=' + i + '&' + q); if (after) after(); };
+  E.querySelectorAll('[data-xcv]').forEach(e => e.onchange = () => go(e.dataset.xcv, 'cv=' + e.value));
+  E.querySelectorAll('[data-xinv]').forEach(e => e.onchange = () => go(e.dataset.xinv, 'inv=' + (e.checked ? 1 : 0)));
+  const pc = v => Math.max(0, Math.min(100, +v || 0)) / 100;
+  E.querySelectorAll('[data-xlo]').forEach(e => e.onchange = () => go(e.dataset.xlo, 'lo=' + pc(e.value)));
+  E.querySelectorAll('[data-xhi]').forEach(e => e.onchange = () => go(e.dataset.xhi, 'hi=' + pc(e.value)));
 }
 async function exprAdd(k){
   if (!MD) await midiApi('/api/midi');
@@ -1936,7 +1982,7 @@ function closeOrder(){ $('#osheet').classList.add('hid'); }
 function renderOrder(){
   const ai = ordDraft.indexOf('amp'), dirty = ordDraft.join() !== noFix(noAmp2(ORD)).join();
   $('#olist').innerHTML = ordDraft.map((b, i) => { const M = BLK[b] || {name: b, c: 'fg', i: 'eq'}, used = inChain(b);
-    return '<div class="orow' + (b === 'amp' ? ' amp' : '') + '" style="--c:' + cvar(b) + (used ? '' : ';opacity:.55') + '"><span class="no">' + (i + 1) + '</span><span class="oi">' + svg(M.i) + '</span><div class="tx"><b>' + esc(b === 'amp' && isOn('amp2') ? 'Amp + Amp 2' : M.name) + '</b><span class="small mut">' +
+    return '<div class="orow' + (b === 'amp' ? ' amp' : '') + '" style="--c:' + cvar(b) + (used ? '' : ';opacity:.55') + '"><span class="no">' + (i + 1) + '</span><span class="oi">' + svg(M.i) + '</span><div class="tx"><b>' + esc(b === 'amp' && isOn('amp2') ? 'Amp × 2' : M.name) + '</b><span class="small mut">' +
       (b === 'amp' ? 'mono before, stereo after' : (i < ai ? 'before the amp' : 'after the amp') + (used ? '' : ' · not in the chain')) + '</span></div>' +
       '<button class="ib" data-i="' + i + '" data-d="-1" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>' + svg('up') + '</button>' +
       '<button class="ib" data-i="' + i + '" data-d="1" aria-label="Move down"' + (i === ordDraft.length - 1 ? ' disabled' : '') + '>' + svg('down') + '</button></div>'; }).join('');
@@ -2600,6 +2646,7 @@ function renderMidi(){
     if (m.a === 1) {
       mk(P.filter(p => p.t === 'knob' || p.t === 'glob').map(p => [p.k, (G[p.g] ? G[p.g].name + ' · ' : '') + p.l]), m.k, 'k');
       if (m.m !== 2) { const v = document.createElement('input'); v.type = 'number'; v.step = 'any'; v.value = m.v; v.setAttribute('aria-label', 'Value to recall'); v.onchange = () => midiApi('/api/midiset?i=' + i + '&v=' + v.value); C.appendChild(v); }
+      else { const d = document.createElement('div'); d.innerHTML = expShapeHTML(m, i); r.appendChild(d); expShapeWire(d, null); }
     }
     if (m.a === 8) mk([0, 1, 2, 3].map(j => [j, 'Snapshot ' + 'ABCD'[j]]), m.v, 'v');
     if (m.a === 2 && !(m.t === 1 && m.n === 255)) mk([...Array(16).keys()].map(j => [j, 'Preset ' + (j + 1)]), m.v, 'v');
@@ -2646,6 +2693,13 @@ function tunerShow(t){
     if (Date.now() - tLast > 800) { $('#tnote').textContent = '–'; $('#toct').textContent = ''; $('#gneedle').style.transform = 'rotate(0deg)'; }
   }
   if (t.ok) tLast = Date.now();
+  const i2 = $('#tin2');                                   /* v3.27: Dual DI, secondo accordatore (IN2) */
+  if (t.in2) {
+    const u = t.in2, c2 = !u.ok ? 'var(--dim)' : Math.abs(u.c) < 2 ? 'var(--ok)' : Math.abs(u.c) < 10 ? 'var(--warn)' : 'var(--bad)';
+    $('#tlvl').textContent = 'IN1 ' + Math.round(t.lvl) + ' dB · IN2 ' + Math.round(u.lvl) + ' dB';
+    i2.classList.remove('hid');
+    i2.innerHTML = '<span class="small mut">IN2</span> <b style="color:' + c2 + '">' + (u.ok ? esc(u.name) + '<sub>' + u.oct + '</sub>' : '–') + '</b> <span class="small">' + (u.ok ? (u.c > 0 ? '+' : '') + u.c.toFixed(1) + ' c' : 'play a string') + '</span>';
+  } else i2.classList.add('hid');
   $('#tstr').querySelectorAll('div').forEach(d => d.classList.toggle('on', !!t.ok && +d.dataset.n === t.note));
 }
 async function tunerLoop(){
