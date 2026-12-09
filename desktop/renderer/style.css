@@ -114,7 +114,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mk::after{content:'';position:absolute;left:50%;top:3px;width:2px;height:9px;margin-left:-1px;border-radius:1px;background:#f1f1f1;transform-origin:50% 12px;transform:rotate(var(--a,0deg))}
 .ped .lede{position:absolute;top:60px;left:50%;margin-left:-5px;width:10px;height:10px;border-radius:50%;background:#3a1010;box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
 .ped:not(.off) .lede{background:#ff3b3b;box-shadow:0 0 10px #ff3b3b,inset 0 1px 1px rgba(255,255,255,.6)}
-.ped .name{position:absolute;top:78px;left:8px;right:8px;text-align:center;font:800 15px 'Space Grotesk','Bahnschrift',sans-serif;letter-spacing:.06em;color:rgba(0,0,0,.72);text-shadow:0 1px 0 rgba(255,255,255,.3);text-transform:uppercase;line-height:1.05}
+.ped .name{position:absolute;top:78px;left:8px;right:8px;text-align:center;font:800 13.5px 'Space Grotesk','Bahnschrift',sans-serif;letter-spacing:.03em;color:rgba(0,0,0,.72);text-shadow:0 1px 0 rgba(255,255,255,.3);text-transform:uppercase;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ped .mdl{position:absolute;top:104px;left:12px;right:12px;padding:3px 5px;border-radius:5px;font-size:10.5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ped .fsw{position:absolute;bottom:14px;left:50%;margin-left:-22px;width:44px;height:44px;border-radius:50%;border:0;
   background:radial-gradient(circle at 40% 35%,#f4f5f7,#9aa0aa 45%,#4b4f57 75%);box-shadow:0 4px 7px rgba(0,0,0,.55),inset 0 -2px 3px rgba(0,0,0,.35)}

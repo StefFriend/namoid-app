@@ -7,6 +7,8 @@ Editor da scrivania per il pedale Namoid, collegato col **cavo USB**.
 - Barra laterale: preset (clic = carica, tasto destro = salva / nuovo / elimina), Library (trascina file .nam e .wav), Backup (tutti i preset, ripristino, esporta/importa un preset), Firmware (aggiornamento dal PC, solo nell'area Namoid 0xA0000).
 - **App view**: dentro c'è la stessa interfaccia dell'app Android (MIDI, Setup, accordatore, snapshot, aggiunta e ordine dei blocchi, pedale d'espressione…), che va sul cavo USB invece che sul Bluetooth.
 
+Zoom: si adatta da solo allo schermo (anche con ridimensionamento Windows al 125–150%); **Ctrl −** / **Ctrl +** per rimpicciolire/ingrandire (memorizzato), **Ctrl 0** per tornare all'adattamento automatico.
+
 Serve il firmware **v55q** o successivo (canale `apx` sulla seriale). Il collegamento parte a 115200 e passa a 921600; chiudendo lo Studio il pedale torna da solo a 115200 dopo 15 s.
 
 Prove senza pedale: `npm install`, poi `set NAMOID_DEMO=1 && npm start` (risposte registrate dal pedale).

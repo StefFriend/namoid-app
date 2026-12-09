@@ -3,7 +3,7 @@
    - porta seriale (Web Serial): scelta automatica se c'e' un solo adattatore USB-seriale noto, altrimenti lista
    - finestre di dialogo per salvare/aprire file e per i prompt() dell'interfaccia dell'app */
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Menu, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Menu, nativeTheme, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -13,9 +13,27 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 const KNOWN_VID = ['1a86', '10c4', '0403', '303a', '067b'];   // CH34x, CP210x, FTDI, Espressif, Prolific
 let win = null, pendingPortPick = null;
 
+/* Zoom: l'interfaccia e' disegnata per 1480x940; si riduce da sola per stare nello schermo
+   (es. 1920x1080 con ridimensionamento Windows 125%) e si regola con Ctrl - / Ctrl + / Ctrl 0 (memorizzato). */
+const BASE_W = 1480, BASE_H = 940;
+const cfgFile = () => path.join(app.getPath('userData'), 'studio.json');
+function loadCfg() { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch (e) { return {}; } }
+function saveCfg(c) { try { fs.writeFileSync(cfgFile(), JSON.stringify(c)); } catch (e) {} }
+function fitZoom(wa) { const z = Math.min(1, wa.width / BASE_W, wa.height / BASE_H) * 0.98; return Math.max(0.6, Math.floor(z * 20) / 20); }
+function applyZoom(z) {
+  z = Math.round(Math.max(0.5, Math.min(1.5, z)) * 100) / 100;
+  win.webContents.setZoomFactor(z);
+  try { win.setTitleBarOverlay({ color: '#0e0f12', symbolColor: '#c9ccd3', height: Math.round(40 * z) }); } catch (e) {}
+  return z;
+}
+
 function createWindow() {
+  const wa = screen.getPrimaryDisplay().workAreaSize;
+  const cfg = loadCfg();
+  let zoom = cfg.zoom || fitZoom(wa);
   win = new BrowserWindow({
-    width: 1480, height: 940, minWidth: 1100, minHeight: 700,
+    width: Math.min(Math.round(BASE_W * zoom) + 8, wa.width), height: Math.min(Math.round(BASE_H * zoom) + 8, wa.height),
+    minWidth: 800, minHeight: 520,
     backgroundColor: '#0b0c0e', title: 'Namoid Studio', show: false,
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#0e0f12', symbolColor: '#c9ccd3', height: 40 },
     icon: path.join(__dirname, 'build', 'icon.png'),
@@ -45,6 +63,19 @@ function createWindow() {
       setTimeout(async () => { const img = await win.webContents.capturePage(); fs.writeFileSync(process.env.NAMOID_SHOT, img.toPNG()); app.quit(); }, 1800);
     }, 5000);
   }
+  win.webContents.on('did-finish-load', () => applyZoom(zoom));
+  win.webContents.on('before-input-event', (e, inp) => {
+    if (inp.type !== 'keyDown' || !inp.control || inp.alt) return;
+    let nz = null;
+    if (inp.key === '-' || inp.code === 'NumpadSubtract') nz = zoom - 0.05;
+    else if (inp.key === '+' || inp.key === '=' || inp.code === 'NumpadAdd') nz = zoom + 0.05;
+    else if (inp.key === '0' || inp.code === 'Numpad0') nz = fitZoom(screen.getDisplayMatching(win.getBounds()).workAreaSize);
+    if (nz === null) return;
+    e.preventDefault();
+    zoom = applyZoom(nz);
+    const c = loadCfg(); if (inp.key === '0' || inp.code === 'Numpad0') delete c.zoom; else c.zoom = zoom; saveCfg(c);
+    win.webContents.executeJavaScript(`window.studioZoom && window.studioZoom(${zoom})`).catch(() => {});
+  });
   win.once('ready-to-show', () => win.show());
 }
 

@@ -62,6 +62,7 @@ if (H.onPickPort) H.onPickPort(list => {
 /* ---------------- utilita' ---------------- */
 let toT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toT); toT = setTimeout(() => e.classList.remove('on'), 2800); }
+window.studioZoom = z => toast("Zoom " + Math.round(z * 100) + "%  ·  Ctrl − / Ctrl + / Ctrl 0 = adatta");
 function modal(h) { $('#mbox').innerHTML = h; $('#modal').classList.remove('hid'); }
 function closeModal() { $('#modal').classList.add('hid'); }
 $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
