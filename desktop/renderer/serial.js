@@ -13,7 +13,10 @@
   class Link extends EventTarget {
     constructor() { super(); this.port = null; this.reader = null; this.buf = new Uint8Array(0); this.q = Promise.resolve(); this.id = 1;
       this.waitLine = null; this.waitApx = null; this.state = 'off'; this.baud = SLOW; this.info = ''; this.log = []; }
-    setState(s, info) { this.state = s; this.info = info || ''; this.dispatchEvent(new CustomEvent('state', { detail: { state: s, info: this.info } })); }
+    setState(s, info) {
+      if (this.recon && s !== 'on') { s = 'busy'; info = 'Connection lost · reconnecting… ' + Math.round((Date.now() - this.recon.t0) / 1000) + ' s'; }
+      this.state = s; this.info = info || ''; this.dispatchEvent(new CustomEvent('state', { detail: { state: s, info: this.info } }));
+    }
 
     async connect(port) {
       if (this.port) await this.close();
@@ -35,6 +38,7 @@
           if (!await this.probe(2000)) { await this.reopen(SLOW); this.baud = SLOW; if (!await this.probe(2000)) throw new Error('Lost the pedal while speeding up the link'); }
           else this.baud = FAST;
         }
+        this.wantOn = true; try { this.pinfo = port.getInfo ? port.getInfo() : null; } catch (x) {}
         this.setState('on', 'USB · ' + (this.baud / 1000) + ' kbit/s');
         this.keep = setInterval(() => { if (this.state === 'on' && !this.busy) this.request('/api/state').catch(() => {}); }, 6000);
         return true;
@@ -53,6 +57,7 @@
     async stopRead() { if (this.reader) { try { await this.reader.cancel(); } catch (e) {} try { this.reader.releaseLock(); } catch (e) {} this.reader = null; } }
     async close(quiet) {
       clearInterval(this.keep);
+      if (!quiet) { this.wantOn = false; this.stopRecon(); }
       await this.stopRead();
       if (this.port) { try { await this.port.close(); } catch (e) {} }
       this.port = null;
@@ -71,7 +76,7 @@
             if (value && value.length) { this.feed(value); }
           }
         } catch (e) {
-          if (this.port === port && this.state === 'on') { this.setState('off', 'USB cable unplugged?'); this.failAll('disconnected'); }
+          if (this.port === port && this.state === 'on') { this.failAll('disconnected'); this.lost(); }
         } finally { try { r.releaseLock(); } catch (e) {} }
         if (this.reader !== r) break;
         this.reader = null;
@@ -137,7 +142,32 @@
       return p;
     }
     /* per l'aggiornamento del firmware: il flasher prende la porta */
-    async release() { const port = this.port; await this.close(true); this.setState('off', 'Firmware update in progress'); return port; }
+    async release() { this.wantOn = false; this.stopRecon(); const port = this.port; await this.close(true); this.setState('off', 'Firmware update in progress'); return port; }
+    /* collegamento perso (cavo staccato, pedale riavviato): riprova da solo per 90 s con la stessa porta USB */
+    async lost() {
+      if (this.recon || !this.wantOn) { if (!this.wantOn) this.setState('off', 'USB cable unplugged?'); return; }
+      clearInterval(this.keep);
+      await this.stopRead(); if (this.port) { try { await this.port.close(); } catch (e) {} } this.port = null;
+      this.recon = { t0: Date.now(), busy: false };
+      this.setState('busy');
+      this.dispatchEvent(new CustomEvent('lost'));
+      this.recon.iv = setInterval(() => this.tryRecon(), 2000);
+      this.tryRecon();
+    }
+    stopRecon() { if (this.recon) { clearInterval(this.recon.iv); this.recon = null; } }
+    async tryRecon() {
+      const R = this.recon; if (!R || R.busy) return;
+      if (Date.now() - R.t0 > 90000) { this.stopRecon(); this.wantOn = false; this.setState('off', 'Pedal not found: check the cable, then press Connect USB'); return; }
+      R.busy = true;
+      try {
+        const ports = navigator.serial ? await navigator.serial.getPorts() : [];
+        const same = p => { try { const i = p.getInfo(); return this.pinfo && i.usbVendorId === this.pinfo.usbVendorId && i.usbProductId === this.pinfo.usbProductId; } catch (e) { return false; } };
+        const port = ports.find(same) || (ports.length === 1 ? ports[0] : null);
+        if (port) { this.setState('busy'); await this.connect(port); if (this.recon === R) { this.stopRecon(); this.setState('on', this.info); this.dispatchEvent(new CustomEvent('reconnected')); } return; }
+      } catch (e) { this.port = null; }
+      finally { R.busy = false; }
+      if (this.recon === R) this.setState('busy');
+    }
   }
   function u8b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
   /* modalita' dimostrativa (?demo): risposte registrate dal pedale, senza cavo */
@@ -147,11 +177,19 @@
       const [path, q] = String(url).split('?'), qs = new URLSearchParams(q || '');
       if (path === '/api/set') { const k = qs.get('k'), v = +qs.get('v'); const p = this.par.params.find(x => x.k === k); if (p) p.v = v; return { status: 200, text: JSON.stringify({ k, v }) }; }
       if (path === '/api/params') return { status: 200, text: JSON.stringify(this.par) };
+      if (path === '/api/state') { const st = JSON.parse(this.fx['/api/state']); if (st.v && st.v.length === this.par.params.length) { st.v = this.par.params.map(x => x.v); st.np = st.v.length; } return { status: 200, text: JSON.stringify(st) }; }
+      if (path === '/api/order') { const o = (qs.get('o') || '').split(',').filter(Boolean); const rest = this.par.order.filter(x => !o.includes(x)); const out = []; o.forEach(x => { out.push(x); if (x === 'amp' && rest.includes('amp2')) out.push('amp2'); }); this.par.order = out.concat(rest.filter(x => x !== 'amp2' || !out.includes('amp2'))); return { status: 200, text: '{"ok":1}' }; }
+      if (path === '/api/pexport') { const i = +qs.get('s'), PS = JSON.parse(this.fx['/api/presets'] || '{}').slots || []; return { status: 200, text: JSON.stringify({ name: PS[i] ? PS[i].name : 'Preset', d: btoa('demo preset ' + i) }) }; }
+      if (path === '/api/pload' || path === '/api/tuner') return { status: 200, text: path === '/api/tuner' ? '{"on":1,"ok":1,"name":"A","oct":2,"c":3.2,"hz":110.2,"ref":440,"lvl":-20}' : '{"ok":1}' };
       const t = this.fx[path];
       return { status: 200, text: t || '{}' };
     }
     async close() { this.setState('off', 'Demo closed'); }
   }
   window.NamoidLink = /[?&]demo/.test(location.search) ? new Demo() : new Link();
+  try {
+    navigator.serial.addEventListener('disconnect', e => { const L = window.NamoidLink; if (L.port && e.target === L.port && L.state === 'on') { L.failAll('disconnected'); L.lost(); } });
+    navigator.serial.addEventListener('connect', () => { const L = window.NamoidLink; if (L.recon) setTimeout(() => L.tryRecon(), 600); });
+  } catch (e) {}
   window.u8b64 = u8b64;
 })();

@@ -13,3 +13,18 @@ window.__nf = { bparams, onP, isOn, modelP, hasBlk, inChain, chainParts, setv, s
   const t0 = toast;
   toast = function (t) { try { parent.studio && parent.studio.toast(t); } catch (e) {} return t0.apply(this, arguments); };
 })();
+/* Studio: elenco dei blocchi da aggiungere (stesse regole del pannello "Add block" dell'app) e aggiunta in un punto */
+window.__addList = lane => {
+  const ok = b => !(lane && b === 'amp2');
+  const all = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b) && ok(b));
+  return ADD_CATS.map(([k, n, bs]) => {
+    const fams = [...new Set(bs.filter(b => hasBlk(b) && !b.startsWith('stu') && ok(b)).map(famOf))];
+    return { k, n, items: fams.map(f => { const free = bs.filter(b => famOf(b) === f && all.includes(b)); const b = free[0] || f; return { b, name: BLK[b] ? BLK[b].name : b, d: BLK[b] ? BLK[b].d || '' : '', free: !!free.length }; }) };
+  }).filter(c => c.items.length);
+};
+window.__doAdd = async (after, lane, before, sel) => {
+  addCtx = { after: after || '', lane: lane || 0, before: before || '', spare: false, sel, cat: null };
+  await doAdd();
+  try { closeEditor(); } catch (e) {}
+};
+window.__closeSheets = () => { try { closeEditor(); } catch (e) {} try { closeAdd(); } catch (e) {} };

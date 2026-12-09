@@ -18,3 +18,16 @@ Serve il firmware **v55q** o successivo (canale `apx` sulla seriale). Il collega
 Prove senza pedale: `npm install`, poi `set NAMOID_DEMO=1 && npm start` (risposte registrate dal pedale).
 
 Build: GitHub Actions (`.github/workflows/desktop.yml`) → release **studio** con `NamoidStudio-Setup-x.y.z.exe` e la versione portatile.
+
+## Novità 1.1
+
+- **Trascina i pedali** sulla pedaliera: cambi l'ordine e li sposti tra Path 1, Path 2 e la parte comune (la barra arancione mostra dove vanno). Amp, Amp 2 e Input Z restano al loro posto.
+- **Annulla / Ripristina** (Ctrl+Z / Ctrl+Y, frecce ↶ ↷): manopole, modelli, blocchi aggiunti, tolti o spostati, anche le modifiche fatte in App view. Cambiando preset la cronologia riparte.
+- **Add block e Mix** direttamente nello Studio.
+- **Copia / incolla** le impostazioni di un blocco (Ctrl+C / Ctrl+V o i pulsanti nell'editor), anche in un altro preset.
+- **Scorciatoie**: F1 mostra l'elenco.
+- **PC library**: cartella `Documenti\Namoid Library` (si può cambiare) con Captures, IRs, Presets, Setlists; sottocartelle, ricerca su nomi e note, invio al pedale, salvataggio del preset corrente o di tutti i preset.
+- **Confronto**: Save mostra cosa è cambiato rispetto al preset salvato; dal menu di un preset (tasto destro) "Compare with…". Il display dice EDITED quando il suono non è più quello salvato.
+- **Setlists e Live**: scalette con titolo del brano e note, vista Live a tutto schermo (← → brani, 1–4 snapshot, T tap, U accordatore).
+- **Aggiornamenti**: lo Studio controlla le release `studio` (e `firmware`, se pubblicata) su GitHub; l'installer scaricato viene verificato (SHA-256) prima di avviarlo.
+- **Riconnessione automatica** per 90 s se il cavo si stacca o il pedale si riavvia, tornando al preset in cui eri.

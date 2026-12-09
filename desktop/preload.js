@@ -9,5 +9,13 @@ contextBridge.exposeInMainWorld('studioHost', {
   portPicked: id => ipcRenderer.send('port-picked', id),
   openExternal: url => ipcRenderer.invoke('open-external', url),
   version: () => ipcRenderer.invoke('app-version'),
-  zoomStep: d => ipcRenderer.send('zoom-step', d)
+  zoomStep: d => ipcRenderer.send('zoom-step', d),
+  lib: {
+    root: () => ipcRenderer.invoke('lib-root'), chooseRoot: () => ipcRenderer.invoke('lib-choose-root'), list: () => ipcRenderer.invoke('lib-list'),
+    read: rel => ipcRenderer.invoke('lib-read', rel), write: (rel, data, overwrite) => ipcRenderer.invoke('lib-write', { rel, data, overwrite }),
+    mkdir: rel => ipcRenderer.invoke('lib-mkdir', rel), rename: (rel, name) => ipcRenderer.invoke('lib-rename', { rel, name }), move: (rel, dir) => ipcRenderer.invoke('lib-move', { rel, dir }),
+    trash: rel => ipcRenderer.invoke('lib-trash', rel), reveal: rel => ipcRenderer.invoke('lib-reveal', rel), addFiles: (dir, files) => ipcRenderer.invoke('lib-add-files', { dir, files }),
+    notes: () => ipcRenderer.invoke('lib-notes-get'), setNotes: o => ipcRenderer.invoke('lib-notes-set', o)
+  },
+  upd: { check: () => ipcRenderer.invoke('upd-check'), download: (url, name, digest) => ipcRenderer.invoke('upd-download', { url, name, digest }), install: f => ipcRenderer.invoke('upd-install', f) }
 });

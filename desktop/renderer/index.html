@@ -11,8 +11,11 @@
   <header id="title">
     <div class="logo"><i></i>NAMOID <span>STUDIO</span></div>
     <div class="sp"></div>
+    <button class="btn upd" id="bupd" hidden></button>
     <div class="pill"><span class="led" id="cled"></span><span id="ctext">Not connected</span></div>
     <button class="btn pri" id="bconnect">Connect USB</button>
+    <button class="btn" id="blive" title="Live view: big preset name, setlist, snapshots, tap and tuner (L)">Live</button>
+    <button class="btn" id="bkeys" title="Keyboard shortcuts (F1)">⌨</button>
     <button class="btn" id="bapp" title="The full phone-app interface: MIDI, setup, tuner, snapshots, add and reorder blocks">App view</button>
   </header>
 
@@ -40,12 +43,13 @@
   </section>
 
   <aside id="side">
-    <div id="tabs"><button data-t="presets" class="on">Presets</button><button data-t="library">Library</button><button data-t="backup">Backup</button><button data-t="firmware">Firmware</button></div>
+    <div id="tabs"><button data-t="presets" class="on">Presets</button><button data-t="library" title="Captures and IRs stored in the pedal">Pedal lib</button><button data-t="pc" title="Your library on this computer: captures, IRs, presets">PC library</button><button data-t="sets" title="Setlists for live">Setlists</button><button data-t="backup">Backup</button><button data-t="firmware">Firmware</button></div>
     <div id="sbody"></div>
   </aside>
 
   <main id="board">
     <div class="toolbar"><span class="eng" id="chaintitle">Signal chain</span>
+      <button class="btn ico" id="bundo" title="Undo (Ctrl+Z)" disabled>↶</button><button class="btn ico" id="bredo" title="Redo (Ctrl+Y)" disabled>↷</button>
       <button class="btn" id="bpaths" hidden></button><button class="btn" id="badd">+ Add block</button><button class="btn" id="border">Reorder</button></div>
     <div id="lanes"></div>
     <svg id="cables"></svg>
@@ -56,6 +60,17 @@
 </div>
 
 <div id="appview" class="hid"><div class="wrap"><div class="bar2"><span class="eng" style="flex:1">App view · everything the phone app does</span><button class="btn" id="bappx">Close</button></div><iframe id="mframe" src="mobile.html"></iframe></div></div>
+<div id="live" class="hid">
+  <div class="lv-top"><span class="eng" id="lvset"></span><span class="eng" id="lvpos"></span><span class="sp"></span><span class="eng" style="opacity:.6">← → songs · 1–4 snapshots · T tap · U tuner · Esc exit</span><button class="btn" id="lvx">Exit</button></div>
+  <div class="lv-main"><button class="lvnav" id="lvprevb" title="Previous (←)">‹</button>
+    <div class="lv-c"><div class="lv-num" id="lvnum">--</div><div class="lv-name" id="lvname"></div><div class="lv-sub" id="lvsub"></div></div>
+    <button class="lvnav" id="lvnextb" title="Next (→)">›</button></div>
+  <div class="lv-snaps" id="lvsnaps"></div>
+  <div class="lv-bot"><div class="lv-pn" id="lvprev"></div>
+    <div class="lv-tap"><div><b id="lvbpm">---</b><small>BPM</small></div><button class="hw" id="lvtap">TAP</button></div>
+    <button class="lv-tun" id="lvtuner" title="Tuner (U)"><span class="lv-dial"><i id="lvneedle"></i></span><b id="lvnote"></b><small id="lvcents">TUNER</small></button>
+    <div class="lv-pn r" id="lvnext"></div></div>
+</div>
 <div id="modal" class="hid"><div class="box" id="mbox"></div></div>
 <div id="toast"></div>
 

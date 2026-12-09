@@ -20,6 +20,7 @@ function boot() {
   M = frame.contentWindow;
   ns = () => (M.__ns ? M.__ns() : {});
   F = M.__nf || {};
+  ['pointerdown', 'keydown', 'wheel', 'input'].forEach(t => { try { M.document.addEventListener(t, () => { UND.act = Date.now(); }, true); } catch (e) {} });
   if (/[?&]demo/.test(location.search) && L.state !== 'on') L.connect();
   render();
 }
@@ -63,7 +64,7 @@ if (H.onPickPort) H.onPickPort(list => {
 let toT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toT); toT = setTimeout(() => e.classList.remove('on'), 2800); }
 window.studioZoom = z => toast("Zoom " + Math.round(z * 100) + "%  ·  Ctrl − / Ctrl + / Ctrl 0 = adatta");
-function modal(h) { $('#mbox').innerHTML = h; $('#modal').classList.remove('hid'); }
+function modal(h) { $('#mbox').classList.remove('wide'); $('#mbox').innerHTML = h; $('#modal').classList.remove('hid'); }
 function closeModal() { $('#modal').classList.add('hid'); }
 $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 const svgI = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="' + d + '"/></svg>';
@@ -71,30 +72,26 @@ function openApp(fn) { $('#appview').classList.remove('hid'); try { if (fn) fn(M
 $('#bapp').onclick = () => openApp();
 $('#bappx').onclick = () => $('#appview').classList.add('hid');
 $('#appview').onclick = e => { if (e.target.id === 'appview') $('#appview').classList.add('hid'); };
-$('#badd').onclick = () => openApp(m => m.openAdd && m.openAdd());
+$('#badd').onclick = () => openAddPanel();
 $('#border').onclick = () => openApp(m => m.openOrder && m.openOrder());
 $('#btuner').onclick = () => openApp(m => m.openTuner && m.openTuner());
 $('#tap').onclick = () => { try { F.doTap && F.doTap(); } catch (e) {} };
 $('#pprev').onclick = () => stepPreset(-1);
 $('#pnext').onclick = () => stepPreset(1);
-$('#psave').onclick = () => { const s = ns(); if (!F.savePreset) return; const i = s.psCur >= 0 ? s.psCur : (s.PS || []).findIndex(p => !p); F.savePreset(i < 0 ? 0 : i, false); };
 function stepPreset(d) { try { const n = M.nextSlot ? M.nextSlot(d) : -1; F.loadPreset(n); } catch (e) {} }
-document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || !$('#appview').classList.contains('hid')) return;
-  if (e.key === 'ArrowRight' && e.ctrlKey) stepPreset(1);
-  if (e.key === 'ArrowLeft' && e.ctrlKey) stepPreset(-1);
-  if (e.key === 'Escape') { sel = null; render(); }
-});
 
 /* ---------------- disegno ---------------- */
 function render() {
   if (!M || !M.__ns) return;
   const s = ns();
   const on = L.state === 'on' && s.connected !== false && s.P && s.P.length;
+  trackChange(s, on);
+  if (on && s.psCur != null) lastPs = s.psCur;
   renderRack(s, on);
   renderSide(s, on);
   renderBoard(s, on);
   renderEditor(s, on);
+  edited(); undoUI(); liveRender();
 }
 
 function renderRack(s, on) {
@@ -177,15 +174,15 @@ function renderBoard(s, on) {
   if (h === lastBoard) return;
   lastBoard = h;
   $('#lanes').innerHTML = h;
-  $('#lanes').querySelectorAll('.ped').forEach(e => e.onclick = ev => { if (ev.target.closest('.fsw')) return; sel = e.dataset.b; lastEd = ''; render(); });
+  $('#lanes').querySelectorAll('.ped').forEach(e => { e.onclick = ev => { if (ev.target.closest('.fsw') || Date.now() - dndJust < 300) return; sel = e.dataset.b; lastEd = ''; render(); }; e.onpointerdown = ev => dndStart(ev, e); });
   $('#lanes').querySelectorAll('.fsw').forEach(e => e.onclick = () => { const b = e.dataset.f, o = F.isOn(b); F.setv(b + '.on', o ? 0 : 1); });
-  const ap = $('#addp'); if (ap) ap.onclick = () => openApp(m => m.openAdd && m.openAdd());
-  $('#lanes').querySelectorAll('.ladd').forEach(e => e.onclick = () => openApp(m => m.openAdd && m.openAdd(e.dataset.aa, +e.dataset.al, e.dataset.ab)));
+  const ap = $('#addp'); if (ap) ap.onclick = () => openAddPanel();
+  $('#lanes').querySelectorAll('.ladd').forEach(e => e.onclick = () => openAddPanel({ after: e.dataset.aa, lane: +e.dataset.al, before: e.dataset.ab }));
   $('#lanes').querySelectorAll('[data-act]').forEach(e => e.onclick = () => {
     const a = e.dataset.act;
     if (a === 'ampon') { try { M.addAmp(); } catch (x) {} }
     else if (a === 'amp2on') F.setv('amp2.on', 1);
-    else if (a === 'mix') openApp(m => m.openEditor && m.openEditor('amp', 'route'));
+    else if (a === 'mix') openMix();
   });
   requestAnimationFrame(drawCables);
 }
@@ -313,7 +310,7 @@ function renderEditor(s, on) {
     kn.map(p => '<div class="kw"><span class="kl">' + esc(p.l) + '</span>' + knobSVG(p, col) + '<span class="kv lcd" data-kv="' + esc(p.k) + '">' + esc(fmtv(p)) + '</span></div>').join('') +
     sw.map(p => '<div class="sel3"><span class="kl">' + esc(p.l) + '</span><div class="segs">' + p.n.map((n, i) => '<button class="' + (Math.round(p.v) === i ? 'on' : '') + '" data-mk="' + esc(p.k) + '" data-v="' + i + '">' + esc(n) + '</button>').join('') + '</div></div>').join('') +
     (!kn.length && !sw.length ? '<span class="emp">No settings for this block.</span>' : '') + '</div>';
-  h += '<div class="erow">' + (b !== 'amp' ? '<button class="btn" id="erm">Remove from the chain</button>' : '') + '<button class="btn" id="emore">More in App view (expression pedal, routing, switches)</button></div>';
+  h += '<div class="erow">' + (b !== 'amp' ? '<button class="btn" id="erm">Remove from the chain</button>' : '') + '<button class="btn" id="ecopy" title="Ctrl+C">Copy settings</button><button class="btn" id="epaste" title="Ctrl+V: also into another preset">Paste settings</button><button class="btn" id="emore">More in App view (expression pedal, routing, switches)</button></div>';
   if (h === lastEd) return;
   lastEd = h;
   $('#ebody').innerHTML = h;
@@ -328,6 +325,8 @@ function renderEditor(s, on) {
   E.querySelectorAll('[data-ir]').forEach(e => e.onclick = () => F.setv(b + '.slot', +e.dataset.ir));
   const rm = $('#erm'); if (rm) rm.onclick = async () => { if (H.confirm && !await H.confirm('Remove ' + B.name + ' from the chain?', 'It stays available in Add block.', 'Remove')) return; sel = null; F.removeBlock(b); };
   $('#emore').onclick = () => openApp(m => m.openEditor && m.openEditor(b));
+  $('#ecopy').onclick = () => copyBlock(b);
+  $('#epaste').onclick = () => pasteBlock(b);
   E.querySelectorAll('.knob').forEach(bindKnob);
 }
 
@@ -385,9 +384,15 @@ function renderSide(s, on) {
     h = '<div class="card2"><b>Back up all presets</b><p>Every preset in one file on the computer.</p><button class="btn pri" id="bkall"' + (on ? '' : ' disabled') + '>Back up…</button></div>' +
       '<div class="card2"><b>Restore</b><p>Writes the presets of a backup file back into the same slots (you confirm first).</p><button class="btn" id="bkres"' + (on ? '' : ' disabled') + '>Restore from file…</button></div>' +
       '<div class="card2"><b>Share one preset</b><p>Save the current preset to a file, or load one into an empty slot.</p><div style="display:flex;gap:6px"><button class="btn" id="bk1"' + (on ? '' : ' disabled') + '>Export current…</button><button class="btn" id="bki"' + (on ? '' : ' disabled') + '>Import…</button></div></div>';
+  } else if (tab === 'pc') {
+    h = libHTML(on);
+  } else if (tab === 'sets') {
+    h = setsHTML(on);
   } else {
-    h = '<div class="card2"><b>Update the firmware</b><p>Choose a Namoid firmware file (namoid_vXX.bin). It is written only into the Namoid app area of the pedal (0xA0000); presets, captures and settings stay.</p><button class="btn pri" id="fwgo">Choose firmware…</button><div class="bar"><i id="fwbar"></i></div><p id="fwmsg"></p></div>' +
-      '<div class="card2"><p>Firmware in the pedal: <b id="fwver">' + esc(s.S && s.S.fw ? s.S.fw : (on ? '?' : '—')) + '</b></p></div>';
+    const a = updAvail();
+    h = (a.fw ? '<div class="card2 hl"><b>Firmware ' + esc(a.fw.v) + ' is available</b><p>Downloaded from the Namoid releases and checked before writing.</p><button class="btn pri" id="fwupd">Download and install</button></div>' : '') +
+      '<div class="card2"><b>Update the firmware</b><p>Choose a Namoid firmware file (namoid_vXX.bin). It is written only into the Namoid app area of the pedal (0xA0000); presets, captures and settings stay.</p><button class="btn pri" id="fwgo">Choose firmware…</button><div class="bar"><i id="fwbar"></i></div><p id="fwmsg"></p></div>' +
+      '<div class="card2"><p>Firmware in the pedal: <b id="fwver">' + esc(s.S && s.S.fw ? s.S.fw : (on ? '?' : '—')) + '</b>' + (a.latestFw ? '<br>Latest published: <b>' + esc(a.latestFw.v) + '</b>' : '') + '</p><button class="btn" id="updchk">Check for updates</button></div>';
   }
   const SB = $('#sbody');
   if (h === lastSide) return;
@@ -407,15 +412,22 @@ function renderSide(s, on) {
   const b1 = $('#bk1'); if (b1) b1.onclick = exportOne;
   const bi = $('#bki'); if (bi) bi.onclick = importOne;
   const fw = $('#fwgo'); if (fw) fw.onclick = flashFirmware;
+  const fu = $('#fwupd'); if (fu) fu.onclick = () => $('#bupd').click();
+  const uc = $('#updchk'); if (uc) uc.onclick = () => updCheck(true);
+  if (tab === 'pc') libBind(SB);
+  if (tab === 'sets') setsBind(SB);
 }
 async function presetMenu(i) {
   const s = ns(), p = (s.PS || [])[i];
   modal('<h3>Preset ' + String(i + 1).padStart(2, '0') + (p ? ' · ' + esc(p.name) : ' (empty)') + '</h3><div class="plst">' +
-    (p ? '<button data-a="load">Load</button>' : '') + '<button data-a="save">Save the current sound here</button><button data-a="new">Start an empty chain here</button>' + (p ? '<button data-a="del" style="color:var(--bad)">Delete</button>' : '') + '</div><div class="erow"><button class="btn" data-a="x">Cancel</button></div>');
+    (p ? '<button data-a="load">Load</button><button data-a="cmp">Compare with another preset…</button><button data-a="lib">Save to the PC library</button>' + (SET.d ? '<button data-a="set">Add to setlist "' + esc(SET.d.name) + '"</button>' : '') : '') + '<button data-a="save">Save the current sound here</button><button data-a="new">Start an empty chain here</button>' + (p ? '<button data-a="del" style="color:var(--bad)">Delete</button>' : '') + '</div><div class="erow"><button class="btn" data-a="x">Cancel</button></div>');
   $('#mbox').querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     closeModal(); const a = b.dataset.a;
     if (a === 'load') F.loadPreset(i);
-    if (a === 'save') F.savePreset(i, false);
+    if (a === 'cmp') compareFlow(i);
+    if (a === 'lib') { try { const x = await presetJSON(i); const r = await H.lib.write('Presets/' + fname(x.name) + '.namoid.json', new TextEncoder().encode(x.txt), false); toast('Saved to the library: ' + r); LB.loaded = false; } catch (e) { toast(e.message); } }
+    if (a === 'set' && SET.d) { SET.d.items.push({ slot: i, name: p.name, song: '', note: '' }); await setSave(); toast('Added to ' + SET.d.name); lastSide = ''; render(); }
+    if (a === 'save') doSave(i, false);
     if (a === 'new') F.newPreset(i);
     if (a === 'del' && await H.confirm('Delete preset ' + (i + 1) + ' "' + p.name + '"?', 'This cannot be undone.', 'Delete')) { try { await F.getj('/api/pdel?s=' + i); F.reload(); M.loadPresetsList && M.loadPresetsList(); } catch (e) {} setTimeout(() => F.reload(), 300); }
   });
@@ -485,9 +497,12 @@ function checkImage(u8) {
 }
 async function flashFirmware() {
   const fs = await H.openFile([{ name: 'Namoid firmware', extensions: ['bin'] }], false); if (!fs.length) return;
-  const u8 = new Uint8Array(fs[0].data), chk = checkImage(u8);
+  return flashData(new Uint8Array(fs[0].data), fs[0].name);
+}
+async function flashData(u8, fname0) {
+  const chk = checkImage(u8);
   if (typeof chk === 'string') return toast(chk);
-  if (!await H.confirm('Write firmware ' + chk.ver + ' to the pedal?', fs[0].name + ' · ' + Math.round(u8.length / 1024) + ' KB, written at 0xA0000 (Namoid area only). Do not unplug the cable until it finishes. Presets, captures and settings stay.', 'Write firmware')) return;
+  if (!await H.confirm('Write firmware ' + chk.ver + ' to the pedal?', fname0 + ' · ' + Math.round(u8.length / 1024) + ' KB, written at 0xA0000 (Namoid area only). Do not unplug the cable until it finishes. Presets, captures and settings stay.', 'Write firmware')) return;
   const msg = t => { const m = $('#fwmsg'); if (m) m.textContent = t; };
   const bar = v => { const b = $('#fwbar'); if (b) b.style.width = v + '%'; };
   let port = L.port;
@@ -512,6 +527,593 @@ async function flashFirmware() {
     msg('Error: ' + (e.message || e)); toast('Firmware update failed: ' + (e.message || e));
   }
 }
+
+/* =====================================================================================
+   1. TRASCINARE I PEDALI: nuovo ordine e passaggio tra Path 1 / Path 2 / parte comune
+   ===================================================================================== */
+let dnd = null, dndJust = 0;
+const NODRAG = ['amp', 'amp2', 'inz'];
+function dropTargets(b) {
+  const T = [], blk = el => el.classList.contains('ped') ? el.dataset.b : el.classList.contains('ghost') ? (el.dataset.act === 'amp2on' ? 'amp2' : 'amp') : '';
+  const isIt = c => c.matches('.io,.ped,.addp,.node,.paths,.ladd,.ghost');
+  const push = (x, top, bot, t) => { if (t.after === b || t.before === b) return; T.push(Object.assign({ x, top, bot, kind: 'slot' }, t)); };
+  const scan = (cont, lane) => {
+    const its = [...cont.children].filter(isIt);
+    let ampSeen = false;
+    if (lane && its[0] && its[0].classList.contains('ped')) { const r = its[0].getBoundingClientRect(); push(r.left - 13, r.top, r.bottom, { after: '', before: its[0].dataset.b, lane, zone: 'pre' }); }
+    for (let i = 0; i < its.length; i++) {
+      const A = its[i], B = its[i + 1];
+      if (blk(A) === 'amp' || blk(A) === 'amp2' || A.classList.contains('mix')) ampSeen = true;
+      if (A.classList.contains('ladd')) { const r = A.getBoundingClientRect(); push((r.left + r.right) / 2, r.top - 40, r.bottom + 40, { after: A.dataset.aa, before: A.dataset.ab, lane, zone: A.dataset.ab ? 'pre' : 'post' }); continue; }
+      if (!B || B.classList.contains('ladd') || A.classList.contains('paths') || B.classList.contains('paths')) continue;
+      let after = blk(A), before = blk(B);
+      if (A.classList.contains('mix')) after = 'amp';
+      if (after === 'amp2') after = 'amp';
+      if (before === 'amp2') before = '';
+      if (!after && !before && !B.classList.contains('node')) continue;
+      if (!after && !before && A.classList.contains('io') && B.classList.contains('addp')) continue;
+      const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+      push((ra.right + rb.left) / 2, Math.min(ra.top, rb.top), Math.max(ra.bottom, rb.bottom), { after, before, lane, zone: ampSeen ? 'post' : 'pre' });
+    }
+  };
+  for (const ln of $('#lanes').querySelectorAll('.lane')) {
+    scan(ln, 0);
+    ln.querySelectorAll('.path').forEach((p, i) => scan(p, i + 1));
+  }
+  return T;
+}
+function dndStart(e, el) {
+  const b = el.dataset.b;
+  if (e.button !== 0 || e.target.closest('.fsw') || NODRAG.includes(b) || (F.ddiOn && F.ddiOn())) return;
+  dnd = { b, el, x0: e.clientX, y0: e.clientY, on: false, tg: null };
+}
+window.addEventListener('pointermove', e => {
+  if (!dnd) return;
+  if (!dnd.on) {
+    if (Math.hypot(e.clientX - dnd.x0, e.clientY - dnd.y0) < 7) return;
+    dnd.on = true; dnd.T = dropTargets(dnd.b);
+    const g = dnd.el.cloneNode(true); g.className += ' dragghost'; g.style.zoom = $('#lanes').style.zoom || 1; document.body.appendChild(g); dnd.g = g;
+    dnd.el.classList.add('dragsrc');
+    const ind = document.createElement('div'); ind.id = 'dropind'; document.body.appendChild(ind); dnd.ind = ind;
+    const tip = document.createElement('div'); tip.id = 'droptip'; document.body.appendChild(tip); dnd.tip = tip;
+  }
+  dnd.g.style.left = e.clientX + 'px'; dnd.g.style.top = e.clientY + 'px';
+  let best = null, bd = 1e9;
+  for (const t of dnd.T) { if (e.clientY < t.top - 50 || e.clientY > t.bot + 50) continue; const d = Math.abs(e.clientX - t.x); if (d < bd) { bd = d; best = t; } }
+  dnd.tg = best && bd < 110 ? best : null;
+  if (dnd.tg) { const t = dnd.tg; Object.assign(dnd.ind.style, { display: 'block', left: (t.x - 3) + 'px', top: t.top + 'px', height: (t.bot - t.top) + 'px' }); }
+  else dnd.ind.style.display = 'none';
+  const BLK = ns().BLK || {}, nm = (BLK[dnd.b] || {}).name || dnd.b;
+  dnd.tip.textContent = dnd.tg ? nm + ' → ' + whereTxt(dnd.tg) : nm + ': drop it between two blocks';
+  dnd.tip.style.left = (e.clientX + 16) + 'px'; dnd.tip.style.top = (e.clientY + 18) + 'px';
+});
+window.addEventListener('pointerup', () => {
+  if (!dnd) return;
+  const d = dnd; dnd = null;
+  if (!d.on) return;
+  dndJust = Date.now();
+  d.g.remove(); d.ind.remove(); d.tip.remove(); d.el.classList.remove('dragsrc');
+  if (d.tg && M.dropOn) { const t = Object.assign({}, d.tg); delete t.x; delete t.top; delete t.bot; M.dropOn(d.b, t, false); }
+});
+function whereTxt(t) {
+  const BLK = ns().BLK || {}, n = k => (BLK[k] || {}).name || k;
+  const lane = t.lane ? 'Path ' + t.lane + ' · ' : (F.dual && F.dual() ? 'Both paths · ' : '');
+  if (t.before === 'amp') return lane + 'just before the amp';
+  if (t.after === 'amp') return lane + (t.lane ? 'just after the amp' : (F.dual && F.dual() ? 'after the merge' : 'just after the amp'));
+  if (t.after) return lane + 'after ' + n(t.after);
+  if (t.before) return lane + 'before ' + n(t.before);
+  return lane + 'at the start';
+}
+
+/* =====================================================================================
+   2. ANNULLA / RIPRISTINA: si registrano le modifiche fatte da chi usa lo Studio o App view
+   ===================================================================================== */
+const UND = { u: [], r: [], base: null, sig: '', ctx: '', pre: -2, last: 0, act: 0, busy: false, settle: 0 };
+const markAct = () => { UND.act = Date.now(); };
+['pointerdown', 'keydown', 'wheel', 'input'].forEach(t => document.addEventListener(t, markAct, true));
+function takeSnap(s) {
+  const v = {};
+  for (const p of s.P || []) { if (p.t === 'glob' && p.k !== 'paths' && p.k !== 'ddi') continue; if (p.k === 'tempo') continue; v[p.k] = p.v; }
+  return { v, ord: (s.ORD || []).join(',') };
+}
+function trackChange(s, on) {
+  if (!on) { UND.base = null; UND.ctx = ''; return; }
+  const ctx = (s.psCur ?? -1) + '|' + (s.SN ? s.SN.act : '');
+  const cur = takeSnap(s), sig = JSON.stringify(cur);
+  if (ctx !== UND.ctx || !UND.base) {
+    const pre = s.psCur ?? -1;
+    if (pre !== UND.pre) { UND.u = []; UND.r = []; UND.pre = pre; presetLoaded(pre); }
+    UND.ctx = ctx; UND.base = cur; UND.sig = sig; UND.settle = Date.now() + 2500; undoUI(); return;
+  }
+  if (sig === UND.sig) return;
+  const now = Date.now();
+  if (!UND.busy && now > UND.settle && now - UND.act < 4000) {
+    if (now - UND.last > 1000) { UND.u.push(UND.base); if (UND.u.length > 100) UND.u.shift(); UND.r = []; }
+    UND.last = now;
+  } else if (now <= UND.settle && !UND.u.length) presetLoaded(s.psCur ?? -1);
+  UND.base = cur; UND.sig = sig; undoUI();
+}
+async function applySnap(t) {
+  const s = ns(), cur = takeSnap(s);
+  UND.busy = true;
+  try {
+    const first = Object.keys(t.v).filter(k => (/\.(model|use|on|par)$/.test(k) || k === 'paths' || k === 'ddi') && k in cur.v && cur.v[k] !== t.v[k]);
+    const rank = k => /\.model$/.test(k) ? 0 : /\.use$/.test(k) ? 1 : (k === 'paths' || k === 'ddi' || /\.par$/.test(k)) ? 2 : 3;
+    first.sort((a, b) => rank(a) - rank(b));
+    if (t.ord && t.ord !== cur.ord) { const d = await F.getj('/api/order?o=' + F.noAmp2(t.ord.split(',')).join(',')); if (d && d.err) toast(d.err); }
+    for (const k of first) await F.setNow(k, t.v[k]);
+    if (first.length || t.ord !== cur.ord) await F.reload();
+    const s1 = ns();
+    for (const [k, v] of Object.entries(t.v)) { if (first.includes(k)) continue; const p = s1.PK[k]; if (p && Math.abs(p.v - v) > 1e-9) await F.setNow(k, v); }
+    await F.reload();
+  } catch (e) { toast('Not restored: ' + (e.message || e)); }
+  UND.settle = Date.now() + 1200; UND.busy = false;
+  UND.base = takeSnap(ns()); UND.sig = JSON.stringify(UND.base); lastEd = ''; render(); undoUI();
+}
+async function undo() { if (UND.busy || !UND.u.length) return; const t = UND.u.pop(); UND.r.push(takeSnap(ns())); toast('Undo'); await applySnap(t); }
+async function redo() { if (UND.busy || !UND.r.length) return; const t = UND.r.pop(); UND.u.push(takeSnap(ns())); toast('Redo'); await applySnap(t); }
+function undoUI() { const u = $('#bundo'), r = $('#bredo'); if (u) { u.disabled = !UND.u.length || UND.busy; r.disabled = !UND.r.length || UND.busy; } edited(); }
+$('#bundo').onclick = undo; $('#bredo').onclick = redo;
+
+/* ---------- confronto tra preset: istantanea di ogni preset quando lo carichi ---------- */
+let pcache = {}; try { pcache = JSON.parse(localStorage.getItem('nsPresetCache') || '{}'); } catch (e) {}
+const pcSave = () => { try { localStorage.setItem('nsPresetCache', JSON.stringify(pcache)); } catch (e) {} };
+function presetLoaded(i) {
+  clearTimeout(UND.capT);
+  if (i == null || i < 0) return;
+  UND.capT = setTimeout(() => { const s = ns(), p = (s.PS || [])[i]; if (s.psCur !== i || UND.u.length || !p) return; pcache[i] = { name: p.name, t: Date.now(), v: takeSnap(s).v, ord: (s.ORD || []).join(',') }; pcSave(); edited(); }, 2600);
+}
+function edited() {                                           // "EDITED" sul display se il suono non e' piu' quello salvato
+  const s = ns(), i = s.psCur ?? -1, c = pcache[i], p = (s.PS || [])[i], el = $('#psub');
+  if (!el || !p || L.state !== 'on') return;
+  const d = c && c.name === p.name ? diffSnaps(c, takeSnap(s)).length : (UND.u.length ? 1 : 0);
+  el.textContent = 'PRESET ' + String(i + 1).padStart(2, '0') + (d ? ' · EDITED' : '');
+  $('#plcd').classList.toggle('edited', !!d);
+}
+function diffSnaps(a, b) {
+  const s = ns(), PK = s.PK || {}, BLK = s.BLK || {}, out = [];
+  const onv = (snap, blk) => { const k = blk + '.on'; return k in snap.v ? snap.v[k] > 0.5 : true; };
+  const keys = new Set([...Object.keys(a.v || {}), ...Object.keys(b.v || {})]);
+  for (const k of keys) {
+    const x = (a.v || {})[k], y = (b.v || {})[k];
+    if (x === undefined || y === undefined || Math.abs(x - y) < 1e-6) continue;
+    const blk = k.split('.')[0], suf = k.slice(blk.length + 1);
+    if (BLK[blk] && suf !== 'on' && !onv(a, blk) && !onv(b, blk)) continue;
+    const p = PK[k] || { k, l: suf || k, min: 0, max: 1 };
+    const f = v => { if (suf === 'on') return v > 0.5 ? 'On' : 'Off'; return fmtv(Object.assign({}, p, { v })); };
+    out.push({ blk: BLK[blk] ? BLK[blk].name : (blk === 'paths' || blk === 'ddi' ? 'Setup' : blk), l: suf === 'on' ? 'On / off' : (p.l || suf), from: f(x), to: f(y) });
+  }
+  if (a.ord && b.ord && F.noAmp2 && F.noAmp2(a.ord.split(',')).join() !== F.noAmp2(b.ord.split(',')).join()) out.push({ blk: 'Chain', l: 'Order of the blocks', from: 'before', to: 'changed' });
+  return out.sort((p, q) => p.blk.localeCompare(q.blk));
+}
+function diffHTML(d, ha, hb) {
+  if (!d.length) return '<p class="emp">No differences.</p>';
+  let h = '<table class="dtab"><tr><th>Block</th><th>Setting</th><th>' + esc(ha) + '</th><th>' + esc(hb) + '</th></tr>', last = '';
+  for (const x of d) { h += '<tr><td>' + (x.blk !== last ? esc(x.blk) : '') + '</td><td>' + esc(x.l) + '</td><td>' + esc(x.from) + '</td><td><b>' + esc(x.to) + '</b></td></tr>'; last = x.blk; }
+  return h + '</table>';
+}
+async function saveFlow() {
+  const s = ns(); if (!F.savePreset || L.state !== 'on') return;
+  let i = s.psCur >= 0 ? s.psCur : (s.PS || []).findIndex(p => !p); if (i < 0) i = 0;
+  const p = (s.PS || [])[i], c = pcache[i];
+  if (p && c && c.name === p.name) {
+    const d = diffSnaps(c, takeSnap(s));
+    modal('<h3>Save preset ' + String(i + 1).padStart(2, '0') + ' · ' + esc(p.name) + '</h3><p class="eng" style="text-transform:none;letter-spacing:.02em">' + (d.length ? d.length + ' change' + (d.length === 1 ? '' : 's') + ' from the saved version:' : 'Nothing changed since it was loaded.') + '</p>' +
+      '<div class="dwrap">' + diffHTML(d, 'Saved', 'Now') + '</div><div class="erow"><button class="btn pri" id="svok">Save</button><button class="btn" id="svas">Save as…</button><button class="btn" id="svno">Cancel</button></div>');
+    $('#svok').onclick = () => { closeModal(); doSave(i, true); };
+    $('#svas').onclick = () => { closeModal(); doSave(i, false); };
+    $('#svno').onclick = closeModal;
+  } else doSave(i, false);
+}
+async function doSave(i, keep) {
+  await F.savePreset(i, keep);
+  setTimeout(() => { const s = ns(), p = (s.PS || [])[i]; if (p && s.psCur === i) { pcache[i] = { name: p.name, t: Date.now(), v: takeSnap(s).v, ord: (s.ORD || []).join(',') }; pcSave(); UND.u = []; UND.r = []; undoUI(); } }, 1500);
+}
+$('#psave').onclick = saveFlow;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function readPreset(i) {                              // carica un preset per un attimo per leggerlo
+  F.loadPreset(i);
+  for (let k = 0; k < 40; k++) { await sleep(150); if (ns().psCur === i) break; }
+  await sleep(2200);
+  const s = ns(), p = (s.PS || [])[i];
+  if (p && s.psCur === i) { pcache[i] = { name: p.name, t: Date.now(), v: takeSnap(s).v, ord: (s.ORD || []).join(',') }; pcSave(); }
+}
+async function compareFlow(i) {
+  const s = ns(), PS = s.PS || [];
+  modal('<h3>Compare ' + String(i + 1).padStart(2, '0') + ' · ' + esc(PS[i].name) + ' with…</h3><div class="plst" style="max-height:52vh;overflow:auto">' +
+    PS.map((p, j) => p && j !== i ? '<button data-j="' + j + '">' + String(j + 1).padStart(2, '0') + ' · ' + esc(p.name) + (pcache[j] && pcache[j].name === p.name ? '' : ' <span style="color:var(--dim)">(not read yet)</span>') + '</button>' : '').join('') + '</div><div class="erow"><button class="btn" data-c>Cancel</button></div>');
+  $('#mbox').querySelector('[data-c]').onclick = closeModal;
+  $('#mbox').querySelectorAll('[data-j]').forEach(b => b.onclick = () => showCompare(i, +b.dataset.j));
+}
+async function showCompare(i, j) {
+  const s = ns(), PS = s.PS || [], ok = k => pcache[k] && PS[k] && pcache[k].name === PS[k].name;
+  const miss = [i, j].filter(k => !ok(k));
+  if (miss.length) {
+    modal('<h3>Read the presets first</h3><p>To compare them the Studio has to load ' + miss.map(k => '<b>' + String(k + 1).padStart(2, '0') + ' ' + esc(PS[k].name) + '</b>').join(' and ') + ' for a moment, then it goes back to the current sound' + (UND.u.length ? ' (<b>your unsaved changes would be lost</b>)' : '') + '. Turn the volume down: the sound switches briefly.</p><div class="erow"><button class="btn pri" id="rdok">Read and compare</button><button class="btn" id="rdno">Cancel</button></div>');
+    $('#rdno').onclick = closeModal;
+    $('#rdok').onclick = async () => {
+      const back = ns().psCur; modal('<h3>Reading…</h3><p>Loading the presets one at a time.</p>');
+      for (const k of miss) await readPreset(k);
+      if (back >= 0 && back !== ns().psCur) { F.loadPreset(back); await sleep(1500); }
+      showCompare(i, j);
+    };
+    return;
+  }
+  const d = diffSnaps(pcache[i], pcache[j]);
+  modal('<h3>' + String(i + 1).padStart(2, '0') + ' ' + esc(PS[i].name) + '  ↔  ' + String(j + 1).padStart(2, '0') + ' ' + esc(PS[j].name) + '</h3><p class="eng" style="text-transform:none;letter-spacing:.02em">' + d.length + ' difference' + (d.length === 1 ? '' : 's') + ' (blocks that are off in both are skipped)</p><div class="dwrap">' + diffHTML(d, PS[i].name, PS[j].name) + '</div><div class="erow"><button class="btn" id="cmpx">Close</button></div>');
+  $('#cmpx').onclick = closeModal;
+}
+
+/* =====================================================================================
+   3. AGGIUNGI BLOCCO e MIX nello Studio (senza App view)
+   ===================================================================================== */
+function endPos() {                                       // "Add block" in fondo alla catena
+  let parts = { post: [] }; try { parts = F.chainParts(); } catch (e) {}
+  const D = F.dual && F.dual(), post = parts.post.filter(b => !D || !F.laneOf(b));
+  return { after: post.length ? post[post.length - 1] : 'amp', lane: 0, before: '' };
+}
+function openAddPanel(pos) {
+  if (L.state !== 'on' || !M.__addList) return;
+  pos = pos || endPos();
+  const cats = M.__addList(pos.lane || 0), s = ns(), BLK = s.BLK || {};
+  const where = whereTxt(Object.assign({ kind: 'slot' }, pos));
+  modal('<h3>Add block <span class="eng" style="margin-left:8px;text-transform:none;letter-spacing:.02em">' + esc(where) + '</span></h3><div class="addgrid">' +
+    cats.map(c => '<div class="acat"><span class="eng">' + esc(c.n) + '</span>' + c.items.map(x => '<button class="aitem" style="--c:' + colOf(x.b) + '" data-ab="' + esc(x.b) + '"' + (x.free ? '' : ' disabled') + '><b>' + esc(x.name) + '</b><span>' + esc(x.free ? x.d : 'Already in the chain') + '</span></button>').join('') + '</div>').join('') +
+    '</div><p class="eng" style="text-transform:none;letter-spacing:.02em;margin-top:10px">★ studio-quality models are inside each type: add the block, then pick the model. DSP now ' + esc(s.S && s.S.dsp != null ? s.S.dsp + '%' : '–') + '.</p><div class="erow"><button class="btn" data-c>Cancel</button></div>');
+  $('#mbox').classList.add('wide');
+  $('#mbox').querySelector('[data-c]').onclick = closeModal;
+  $('#mbox').querySelectorAll('[data-ab]').forEach(e => e.onclick = async () => {
+    const b = e.dataset.ab; closeModal(); toast('Adding ' + ((BLK[b] || {}).name || b) + '…');
+    await M.__doAdd(pos.after, pos.lane, pos.before, b);
+    sel = b; lastEd = ''; render();
+  });
+}
+function openMix() {
+  const s = ns(), PK = s.PK || {};
+  if (!PK['amp.pmix']) return openApp(m => m.openEditor && m.openEditor('amp', 'route'));
+  const sl = (k, l, a, z) => { const p = PK[k]; if (!p) return ''; return '<div class="msl"><div class="h"><span>' + esc(l) + '</span><b data-mv="' + k + '">' + esc(fmtv(p)) + '</b></div><input type="range" data-mr="' + k + '" min="' + p.min + '" max="' + p.max + '" step="' + (p.step || 1) + '" value="' + p.v + '"><div class="s"><span>' + esc(a) + '</span><span>' + esc(z) + '</span></div></div>'; };
+  const pm = Math.round(PK['amp.pmix'].v);
+  modal('<h3>Mix of the two paths</h3>' + sl('amp.pmix', 'Balance', 'Only path 1', 'Only path 2') + sl('amp.pan1', 'Path 1 position', 'Left', 'Right') + sl('amp.pan2', 'Path 2 position', 'Left', 'Right') +
+    '<div class="segs" style="margin-top:10px;--c:var(--amber)">' + [[0, 'Path 1 only'], [50, 'Both'], [100, 'Path 2 only']].map(([v, n]) => '<button data-pm="' + v + '" class="' + (pm === v ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
+    '<p class="eng" style="text-transform:none;letter-spacing:.02em">Instant, without reloading the amps. Save it in a snapshot to switch paths from a footswitch.</p><div class="erow"><button class="btn" data-c>Close</button></div>');
+  $('#mbox').querySelector('[data-c]').onclick = closeModal;
+  $('#mbox').querySelectorAll('[data-mr]').forEach(r => r.oninput = () => { const k = r.dataset.mr; F.setv(k, +r.value); const p = ns().PK[k]; $('#mbox').querySelector('[data-mv="' + k + '"]').textContent = fmtv(p); });
+  $('#mbox').querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { F.setv('amp.pmix', +b.dataset.pm); setTimeout(openMix, 120); });
+}
+
+/* =====================================================================================
+   4. COPIA / INCOLLA le impostazioni di un blocco (anche tra preset)
+   ===================================================================================== */
+const famBase = b => /^stu2?$/.test(b) ? 'stu' : b === 'camp2' ? 'camp' : b.replace(/2$/, '');
+function copyBlock(b) {
+  if (!b) return toast('Select a block first');
+  const s = ns(), vals = {};
+  for (const p of F.bparams(b)) { const suf = p.k.slice(b.length + 1); if (/^(on|lane|use|fs)$/.test(suf) || p.t === 'route' || p.t === 'lane') continue; vals[suf] = p.v; }
+  const clip = { fam: famBase(b), b, name: (s.BLK[b] || {}).name || b, sub: (() => { try { return M.short(b); } catch (e) { return ''; } })(), vals };
+  try { localStorage.setItem('nsClip', JSON.stringify(clip)); } catch (e) {}
+  toast('Copied: ' + clip.name + (clip.sub ? ' · ' + clip.sub : ''));
+}
+async function pasteBlock(b) {
+  if (!b) return toast('Select a block first');
+  let clip = null; try { clip = JSON.parse(localStorage.getItem('nsClip') || 'null'); } catch (e) {}
+  if (!clip) return toast('Nothing copied yet: select a block and press Ctrl+C');
+  const BLK = ns().BLK || {};
+  if (clip.fam !== famBase(b)) return toast(clip.name + ' settings fit only a ' + clip.name + ' block');
+  UND.act = Date.now();
+  if ('model' in clip.vals && ns().PK[b + '.model']) { await F.setNow(b + '.model', clip.vals.model); await F.reload(); }
+  for (const [suf, v] of Object.entries(clip.vals)) { if (suf === 'model') continue; const p = ns().PK[b + '.' + suf]; if (p && Math.abs(p.v - v) > 1e-9) await F.setNow(b + '.' + suf, v); }
+  await F.reload(); UND.act = Date.now();
+  toast('Pasted into ' + ((BLK[b] || {}).name || b)); lastEd = ''; render();
+}
+
+/* =====================================================================================
+   5. SCORCIATOIE DA TASTIERA
+   ===================================================================================== */
+const KEYS = [['1 – 4', 'Snapshot A – D'], ['← / →', 'Previous / next preset (in Live: previous / next song)'], ['T', 'Tap tempo'], ['Space', 'Selected block on / off'],
+  ['Delete', 'Remove the selected block'], ['A', 'Add a block'], ['Ctrl+S', 'Save the preset (shows what changed)'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],
+  ['Ctrl+C / Ctrl+V', 'Copy / paste the settings of the selected block'], ['L', 'Live view'], ['U', 'Tuner'], ['Esc', 'Close the editor or a window'], ['Ctrl − / + / 0', 'Zoom'], ['F1 or ?', 'This list']];
+function showKeys() { modal('<h3>Keyboard shortcuts</h3><table class="dtab">' + KEYS.map(([k, d]) => '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(d) + '</td></tr>').join('') + '</table><div class="erow"><button class="btn" data-c>Close</button></div>'); $('#mbox').querySelector('[data-c]').onclick = closeModal; }
+async function removeSel() {
+  const b = sel, BLK = ns().BLK || {}; if (!b || b === 'amp') return;
+  if (H.confirm && !await H.confirm('Remove ' + ((BLK[b] || {}).name || b) + ' from the chain?', 'Ctrl+Z brings it back.', 'Remove')) return;
+  sel = null; F.removeBlock(b);
+}
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !$('#appview').classList.contains('hid')) return;
+  const live = !$('#live').classList.contains('hid'), mod = !$('#modal').classList.contains('hid');
+  if (e.key === 'Escape') { if (mod) closeModal(); else if (live) liveClose(); else { sel = null; render(); } return; }
+  if (mod) return;
+  const k = e.key.toLowerCase(), on = L.state === 'on';
+  if (e.ctrlKey && !e.altKey) {
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+    else if (k === 's') { e.preventDefault(); saveFlow(); }
+    else if (k === 'c' && sel && !String(window.getSelection())) { e.preventDefault(); copyBlock(sel); }
+    else if (k === 'v' && sel) { e.preventDefault(); pasteBlock(sel); }
+    else if (e.key === 'ArrowRight') stepPreset(1);
+    else if (e.key === 'ArrowLeft') stepPreset(-1);
+    return;
+  }
+  if (e.altKey || e.metaKey) return;
+  if (e.key === 'F1' || e.key === '?') { e.preventDefault(); return showKeys(); }
+  if (!on) return;
+  if (/^[1-4]$/.test(e.key)) { F.recallSnap && F.recallSnap(+e.key - 1); return; }
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); return live ? liveStep(1) : stepPreset(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); return live ? liveStep(-1) : stepPreset(-1); }
+  if (k === 't') { F.doTap && F.doTap(); flashTap(); return; }
+  if (k === 'u') { return live ? liveTuner() : openApp(m => m.openTuner && m.openTuner()); }
+  if (k === 'l') { return live ? liveClose() : liveOpen(null); }
+  if (live) return;
+  if (k === 'a') return openAddPanel();
+  if (e.key === ' ' && sel) { e.preventDefault(); if (F.onP && F.onP(sel) && sel !== 'amp') F.setv(sel + '.on', F.isOn(sel) ? 0 : 1); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); removeSel(); }
+});
+function flashTap() { const t = $('#tap'); t.classList.add('hit'); setTimeout(() => t.classList.remove('hit'), 120); }
+$('#bkeys').onclick = showKeys;
+
+/* =====================================================================================
+   6. LIBRERIA SUL PC: catture, IR e preset in cartelle, con ricerca e note
+   ===================================================================================== */
+const LB = { root: '', list: [], notes: {}, q: '', dir: '', open: new Set(['Captures', 'IRs', 'Presets', 'Setlists']), pick: '', loaded: false };
+const KIND = { nam: 'NAM', ir: 'IR', preset: 'PRESET', set: 'SET', other: 'FILE' };
+async function libLoad() {
+  if (!H.lib) return;
+  try { LB.root = await H.lib.root(); LB.list = await H.lib.list(); LB.notes = await H.lib.notes(); LB.loaded = true; } catch (e) { toast('Library: ' + e.message); }
+  lastSide = ''; render();
+}
+function libHTML(on) {
+  if (!H.lib) return '<p class="emp">Not available in this build.</p>';
+  if (!LB.loaded) { libLoad(); return '<p class="emp">Opening the library…</p>'; }
+  const q = LB.q.trim().toLowerCase();
+  const match = x => !q || x.name.toLowerCase().includes(q) || String(LB.notes[x.rel] || '').toLowerCase().includes(q);
+  let rows = '';
+  if (q) rows = LB.list.filter(x => !x.dir && match(x)).map(x => fileRow(x, 0, true)).join('') || '<p class="emp">Nothing found.</p>';
+  else {
+    const kids = d => LB.list.filter(x => (x.rel.includes('/') ? x.rel.slice(0, x.rel.lastIndexOf('/')) : '') === d);
+    const tree = (d, depth) => kids(d).map(x => x.dir
+      ? '<div class="lrow ldir' + (LB.dir === x.rel ? ' on' : '') + '" data-ld="' + esc(x.rel) + '" style="padding-left:' + (6 + depth * 14) + 'px"><span class="tw">' + (LB.open.has(x.rel) ? '▾' : '▸') + '</span><span class="t">' + esc(x.name) + '</span><span class="eng" style="font-size:9px">' + LB.list.filter(y => !y.dir && y.rel.startsWith(x.rel + '/')).length + '</span></div>' + (LB.open.has(x.rel) ? tree(x.rel, depth + 1) : '')
+      : fileRow(x, depth, false)).join('');
+    rows = tree('', 0);
+  }
+  const pk = LB.list.find(x => x.rel === LB.pick);
+  let det = '';
+  if (pk) {
+    const sendL = pk.kind === 'nam' ? 'Send to the pedal' : pk.kind === 'ir' ? 'Send to the pedal' : pk.kind === 'preset' ? 'Load into an empty slot' : pk.kind === 'set' ? 'Open in Setlists' : '';
+    det = '<div class="card2 ldet"><b>' + esc(pk.name) + '</b><p>' + esc(KIND[pk.kind] || '') + ' · ' + Math.max(1, Math.round(pk.size / 1024)) + ' KB · ' + new Date(pk.mtime).toLocaleDateString() + '</p>' +
+      '<textarea id="lnote" placeholder="Notes (searchable): gear, settings, songs…">' + esc(LB.notes[pk.rel] || '') + '</textarea>' +
+      '<div class="lbtns">' + (sendL ? '<button class="btn pri" id="lsend"' + (on || pk.kind === 'set' ? '' : ' disabled') + '>' + sendL + '</button>' : '') + (pk.kind === 'preset' ? '<button class="btn" id="lslot"' + (on ? '' : ' disabled') + '>Into slot…</button>' : '') +
+      '<button class="btn" id="lren">Rename</button><button class="btn" id="lmv">Move…</button><button class="btn" id="lrev">Show in folder</button><button class="btn" id="ldel">Delete</button></div></div>';
+  }
+  return '<div class="lroot"><span title="' + esc(LB.root) + '">📁 ' + esc(LB.root.split(/[\\/]/).filter(Boolean).slice(-2).join(' › ')) + '</span><button class="x" id="lchg" title="Choose another folder">…</button></div>' +
+    '<input id="lq" class="srch" placeholder="Search names and notes" value="' + esc(LB.q) + '">' +
+    '<div class="lbtns"><button class="btn" id="ladd">Add files…</button><button class="btn" id="lnew">New folder</button><button class="btn" id="lcur"' + (on ? '' : ' disabled') + ' title="Save the current preset into the selected folder">Save preset here</button><button class="btn" id="lall"' + (on ? '' : ' disabled') + ' title="Every preset of the pedal, one file each">Back up all presets</button></div>' +
+    '<div class="drop sm" id="ldrop">Drop .nam, .wav or preset files here' + (LB.dir ? ' → <b>' + esc(LB.dir) + '</b>' : '') + '</div>' +
+    '<div class="libl ltree">' + rows + '</div>' + det;
+}
+function fileRow(x, depth, flat) {
+  const n = LB.notes[x.rel];
+  return '<div class="lrow lfile' + (LB.pick === x.rel ? ' on' : '') + '" data-lf="' + esc(x.rel) + '" style="padding-left:' + (flat ? 6 : 20 + depth * 14) + 'px" title="' + esc(x.rel + (n ? '\n' + n : '')) + '"><span class="kb k-' + x.kind + '">' + (KIND[x.kind] || '') + '</span><span class="t">' + esc(x.name.replace(/\.(nam|wav|setlist\.json|namoid\.json|json)$/i, '')) + (flat ? ' <span style="color:var(--dim)">' + esc(x.rel.slice(0, x.rel.lastIndexOf('/'))) + '</span>' : '') + '</span>' + (n ? '<span class="nn">✎</span>' : '') + '</div>';
+}
+function libBind(SB) {
+  const q = $('#lq'); if (!q) return;
+  q.oninput = () => { LB.q = q.value; const pos = q.selectionStart; lastSide = ''; render(); const q2 = $('#lq'); q2.focus(); q2.setSelectionRange(pos, pos); };
+  $('#lchg').onclick = async () => { const r = await H.lib.chooseRoot(); if (r) { LB.dir = ''; LB.pick = ''; libLoad(); } };
+  const tgtDir = () => LB.dir || (LB.pick && LB.pick.includes('/') ? LB.pick.slice(0, LB.pick.lastIndexOf('/')) : '');
+  $('#ladd').onclick = async () => { const r = await H.lib.addFiles(tgtDir() || 'Captures', null); if (r.length) { toast(r.length + ' file(s) added'); libLoad(); } };
+  $('#lnew').onclick = async () => { const n = H.promptSync('New folder name:', 'New folder'); if (!n) return; try { const r = await H.lib.mkdir((tgtDir() ? tgtDir() + '/' : '') + n.replace(/[\\/:*?"<>|]/g, '_')); LB.dir = r; LB.open.add(r); libLoad(); } catch (e) { toast(e.message); } };
+  $('#lcur').onclick = () => saveCurToLib(tgtDir() || 'Presets');
+  $('#lall').onclick = backupToLib;
+  const dr = $('#ldrop');
+  dr.ondragover = e => { e.preventDefault(); dr.classList.add('over'); };
+  dr.ondragleave = () => dr.classList.remove('over');
+  dr.ondrop = async e => { e.preventDefault(); dr.classList.remove('over'); const fs = []; for (const f of e.dataTransfer.files) fs.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
+    const r = await H.lib.addFiles(tgtDir() || (fs[0] && /\.wav$/i.test(fs[0].name) ? 'IRs' : /\.json$/i.test((fs[0] || {}).name || '') ? 'Presets' : 'Captures'), fs); toast(r.length + ' file(s) added'); libLoad(); };
+  SB.querySelectorAll('[data-ld]').forEach(e => e.onclick = () => { const r = e.dataset.ld; if (LB.dir === r && LB.open.has(r)) LB.open.delete(r); else LB.open.add(r); LB.dir = r; LB.pick = ''; lastSide = ''; render(); });
+  SB.querySelectorAll('[data-lf]').forEach(e => { e.onclick = () => { LB.pick = e.dataset.lf; LB.dir = ''; lastSide = ''; render(); }; e.ondblclick = () => { LB.pick = e.dataset.lf; libSend(); }; });
+  const pk = LB.list.find(x => x.rel === LB.pick); if (!pk) return;
+  $('#lnote').onchange = async () => { const v = $('#lnote').value.trim(); if (v) LB.notes[pk.rel] = v; else delete LB.notes[pk.rel]; await H.lib.setNotes(LB.notes); toast('Note saved'); };
+  const sd = $('#lsend'); if (sd) sd.onclick = libSend;
+  const ls = $('#lslot'); if (ls) ls.onclick = () => pickSlot('Load "' + pk.name + '" into which slot?', i => libPresetTo(pk, i));
+  $('#lren').onclick = async () => { const n = H.promptSync('New name:', pk.name); if (!n || n === pk.name) return; try { const r = await H.lib.rename(pk.rel, n); if (LB.notes[pk.rel]) { LB.notes[r] = LB.notes[pk.rel]; delete LB.notes[pk.rel]; await H.lib.setNotes(LB.notes); } LB.pick = r; libLoad(); } catch (e) { toast(e.message); } };
+  $('#lmv').onclick = () => { const dirs = [''].concat(LB.list.filter(x => x.dir).map(x => x.rel));
+    modal('<h3>Move "' + esc(pk.name) + '" to…</h3><div class="plst" style="max-height:50vh;overflow:auto">' + dirs.map(d => '<button data-d="' + esc(d) + '">' + esc(d || '(library root)') + '</button>').join('') + '</div><div class="erow"><button class="btn" data-c>Cancel</button></div>');
+    $('#mbox').querySelector('[data-c]').onclick = closeModal;
+    $('#mbox').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { closeModal(); try { const r = await H.lib.move(pk.rel, b.dataset.d); if (LB.notes[pk.rel]) { LB.notes[r] = LB.notes[pk.rel]; delete LB.notes[pk.rel]; await H.lib.setNotes(LB.notes); } LB.pick = r; libLoad(); } catch (e) { toast(e.message); } }); };
+  $('#lrev').onclick = () => H.lib.reveal(pk.rel);
+  $('#ldel').onclick = async () => { if (!await H.confirm('Move "' + pk.name + '" to the Recycle Bin?', 'You can restore it from the Recycle Bin.', 'Delete')) return; await H.lib.trash(pk.rel); delete LB.notes[pk.rel]; await H.lib.setNotes(LB.notes); LB.pick = ''; libLoad(); };
+}
+async function libSend() {
+  const pk = LB.list.find(x => x.rel === LB.pick); if (!pk) return;
+  if (pk.kind === 'set') { await setOpenFile(pk.rel); tab = 'sets'; $('#tabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.t === 'sets')); lastSide = ''; return render(); }
+  if (L.state !== 'on') return toast('Connect the pedal first');
+  const data = new Uint8Array(await H.lib.read(pk.rel));
+  if (pk.kind === 'nam' || pk.kind === 'ir') return importFiles([{ name: pk.name, data }]);
+  if (pk.kind === 'preset') { const free = (ns().PS || []).findIndex(p => !p); if (free < 0) return toast('No empty slot: use "Into slot…"'); return libPresetTo(pk, free, data); }
+}
+async function libPresetTo(pk, slot, data) {
+  data = data || new Uint8Array(await H.lib.read(pk.rel));
+  let b; try { b = JSON.parse(new TextDecoder().decode(data)); } catch (e) { return toast("That file isn't a Namoid preset"); }
+  const x = b && b.kind === 'presets' && Array.isArray(b.slots) ? b.slots.find(y => y && typeof y.d === 'string') : null;
+  if (!x) return toast("That file isn't a Namoid preset");
+  const PS = ns().PS || [];
+  if (PS[slot] && !await H.confirm('Replace preset ' + (slot + 1) + ' "' + PS[slot].name + '"?', 'It is overwritten by "' + (x.name || pk.name) + '".', 'Replace')) return;
+  try { const u8 = Uint8Array.from(atob(x.d), c => c.charCodeAt(0)); const r = await L.request('/api/pimport?s=' + slot, u8); if (r.status >= 400) return toast('Not loaded (' + r.status + ')'); } catch (e) { return toast(e.message); }
+  delete pcache[slot]; pcSave();
+  toast('"' + (x.name || pk.name) + '" is now preset ' + (slot + 1));
+  try { const d = await F.getj('/api/presets'); M.eval && M.eval('PS = ' + JSON.stringify(d.slots) + '; refresh()'); } catch (e) {}
+  setTimeout(() => F.reload(), 300);
+}
+function pickSlot(title, cb) {
+  const PS = ns().PS || [];
+  modal('<h3>' + esc(title) + '</h3><div class="slotgrid">' + PS.map((p, i) => '<button data-i="' + i + '" class="' + (p ? '' : 'emp') + '"><b>' + String(i + 1).padStart(2, '0') + '</b>' + esc(p ? p.name : 'empty') + '</button>').join('') + '</div><div class="erow"><button class="btn" data-c>Cancel</button></div>');
+  $('#mbox').classList.add('wide');
+  $('#mbox').querySelector('[data-c]').onclick = closeModal;
+  $('#mbox').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closeModal(); cb(+b.dataset.i); });
+}
+const fname = n => String(n || 'preset').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'preset';
+async function presetJSON(i) {
+  const d = await F.getj('/api/pexport?s=' + i); if (!d.d) throw new Error(d.err || 'Not exported');
+  return { name: d.name, txt: JSON.stringify({ app: 'Namoid', kind: 'presets', v: 1, date: new Date().toISOString(), slots: [{ i, name: d.name, d: d.d }] }) };
+}
+async function saveCurToLib(dir) {
+  const s = ns(), i = s.psCur; if (i == null || i < 0 || !(s.PS || [])[i]) return toast('Save the sound as a preset on the pedal first');
+  if (UND.u.length && !await H.confirm('The current sound has unsaved changes', 'The library gets the preset as stored in the pedal. Save it on the pedal first (Ctrl+S) to include the changes.', 'Continue')) return;
+  try { const p = await presetJSON(i); const r = await H.lib.write(dir + '/' + fname(p.name) + '.namoid.json', new TextEncoder().encode(p.txt), false); LB.pick = r; toast('Saved to the library: ' + r); libLoad(); } catch (e) { toast(e.message); }
+}
+async function backupToLib() {
+  const PS = ns().PS || [], dir = 'Presets/Backup ' + new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
+  let n = 0; toast('Backing up…');
+  for (let i = 0; i < PS.length; i++) { if (!PS[i]) continue; try { const p = await presetJSON(i); await H.lib.write(dir + '/' + String(i + 1).padStart(2, '0') + ' ' + fname(p.name) + '.namoid.json', new TextEncoder().encode(p.txt), true); n++; } catch (e) {} }
+  toast(n + ' presets saved in ' + dir); LB.open.add('Presets'); LB.open.add(dir); LB.dir = dir; libLoad();
+}
+
+/* =====================================================================================
+   7. SCALETTE (setlist) e VISTA LIVE
+   ===================================================================================== */
+const SET = { rel: '', d: null };
+async function setOpenFile(rel) { try { SET.d = JSON.parse(new TextDecoder().decode(new Uint8Array(await H.lib.read(rel)))); SET.rel = rel; if (!Array.isArray(SET.d.items)) SET.d.items = []; } catch (e) { toast('Not a setlist'); SET.rel = ''; SET.d = null; } }
+async function setSave() { if (!SET.d) return; SET.rel = await H.lib.write(SET.rel, new TextEncoder().encode(JSON.stringify(SET.d, null, 1)), true); }
+function setsHTML(on) {
+  if (!H.lib) return '<p class="emp">Not available in this build.</p>';
+  if (!LB.loaded) { libLoad(); return '<p class="emp">Opening…</p>'; }
+  const PS = ns().PS || [];
+  if (!SET.d) {
+    const L2 = LB.list.filter(x => x.kind === 'set');
+    return '<div class="lbtns"><button class="btn pri" id="snew">New setlist</button><button class="btn" id="slive"' + (on ? '' : ' disabled') + '>Live view (all presets)</button></div>' +
+      '<div class="sect eng">Setlists · ' + L2.length + '</div><div class="libl">' + (L2.map(x => '<div class="lrow" data-so="' + esc(x.rel) + '"><span class="t">' + esc(x.name.replace(/\.setlist\.json$/i, '')) + '</span></div>').join('') || '<p class="emp">No setlists yet. They are saved in the library folder (Setlists).</p>') + '</div>';
+  }
+  const it = SET.d.items;
+  return '<div class="lbtns"><button class="btn" id="sback">‹ All setlists</button><button class="btn pri" id="splay"' + (on && it.length ? '' : ' disabled') + '>▶ Play live</button></div>' +
+    '<div class="sect eng">' + esc(SET.d.name || 'Setlist') + ' · ' + it.length + ' songs</div>' +
+    '<div class="libl setl">' + it.map((x, k) => { const p = PS[x.slot], bad = !p || (x.name && p.name !== x.name);
+      return '<div class="lrow srow' + (bad ? ' bad' : '') + '" title="' + (bad ? 'Slot ' + (x.slot + 1) + ' now holds ' + esc(p ? p.name : 'nothing') : '') + '"><span class="n">' + (k + 1) + '</span><span class="t"><b>' + esc(x.song || x.name || '') + '</b><small>' + String(x.slot + 1).padStart(2, '0') + ' ' + esc(p ? p.name : '(empty slot)') + (x.note ? ' · ' + esc(x.note) : '') + '</small></span>' +
+        '<button class="x" data-su="' + k + '" title="Up">↑</button><button class="x" data-sd="' + k + '" title="Down">↓</button><button class="x" data-se="' + k + '" title="Song name and note">✎</button><button class="x" data-sx="' + k + '" title="Remove">✕</button></div>'; }).join('') + '</div>' +
+    '<div class="lbtns"><button class="btn" id="sadd"' + (on ? '' : ' disabled') + '>Add current preset</button><button class="btn" id="sadd2"' + (on ? '' : ' disabled') + '>Add a preset…</button><button class="btn" id="sren">Rename</button><button class="btn" id="sdel">Delete</button></div>';
+}
+function setsBind(SB) {
+  const g = id => SB.querySelector('#' + id);
+  if (g('snew')) g('snew').onclick = async () => { const n = H.promptSync('Name of the setlist:', 'Gig ' + new Date().toLocaleDateString()); if (!n) return; SET.d = { app: 'Namoid', kind: 'setlist', name: n, items: [] }; SET.rel = 'Setlists/' + fname(n) + '.setlist.json'; SET.rel = await H.lib.write(SET.rel, new TextEncoder().encode(JSON.stringify(SET.d, null, 1)), false); libLoad(); };
+  if (g('slive')) g('slive').onclick = () => liveOpen(null);
+  SB.querySelectorAll('[data-so]').forEach(e => e.onclick = async () => { await setOpenFile(e.dataset.so); lastSide = ''; render(); });
+  if (!SET.d) return;
+  const it = SET.d.items, ch = async () => { await setSave(); lastSide = ''; render(); };
+  g('sback').onclick = () => { SET.d = null; SET.rel = ''; lastSide = ''; render(); };
+  g('splay').onclick = () => liveOpen(SET.d);
+  g('sadd').onclick = () => { const s = ns(), i = s.psCur, p = (s.PS || [])[i]; if (!p) return toast('Load a stored preset first'); it.push({ slot: i, name: p.name, song: '', note: '' }); ch(); };
+  g('sadd2').onclick = () => pickSlot('Add which preset?', i => { const p = (ns().PS || [])[i]; if (!p) return toast('That slot is empty'); it.push({ slot: i, name: p.name, song: '', note: '' }); ch(); });
+  g('sren').onclick = async () => { const n = H.promptSync('Name of the setlist:', SET.d.name); if (!n) return; SET.d.name = n; await setSave(); try { const r = await H.lib.rename(SET.rel, fname(n) + '.setlist.json'); SET.rel = r; } catch (e) {} libLoad(); };
+  g('sdel').onclick = async () => { if (!await H.confirm('Move the setlist "' + SET.d.name + '" to the Recycle Bin?', '', 'Delete')) return; await H.lib.trash(SET.rel); SET.d = null; SET.rel = ''; libLoad(); };
+  SB.querySelectorAll('[data-su]').forEach(e => e.onclick = () => { const k = +e.dataset.su; if (k > 0) { [it[k - 1], it[k]] = [it[k], it[k - 1]]; ch(); } });
+  SB.querySelectorAll('[data-sd]').forEach(e => e.onclick = () => { const k = +e.dataset.sd; if (k < it.length - 1) { [it[k + 1], it[k]] = [it[k], it[k + 1]]; ch(); } });
+  SB.querySelectorAll('[data-sx]').forEach(e => e.onclick = () => { it.splice(+e.dataset.sx, 1); ch(); });
+  SB.querySelectorAll('[data-se]').forEach(e => e.onclick = () => { const x = it[+e.dataset.se]; const s1 = H.promptSync('Song title (empty = preset name):', x.song || ''); if (s1 === null) return; const n1 = H.promptSync('Note shown in Live view (e.g. capo 2, drop D):', x.note || ''); if (n1 === null) return; x.song = s1.trim(); x.note = n1.trim(); ch(); });
+}
+const LV = { set: null, idx: 0, tun: false, tt: 0 };
+function liveOpen(set) {
+  if (L.state !== 'on') return toast('Connect the pedal first');
+  LV.set = set && set.items && set.items.length ? set : null; LV.idx = 0;
+  $('#live').classList.remove('hid');
+  if (LV.set) F.loadPreset(LV.set.items[0].slot);
+  liveRender();
+}
+function liveClose() { if (LV.tun) liveTuner(); $('#live').classList.add('hid'); }
+function liveStep(d) {
+  if (LV.set) { const n = LV.set.items.length; LV.idx = Math.max(0, Math.min(n - 1, LV.idx + d)); F.loadPreset(LV.set.items[LV.idx].slot); }
+  else stepPreset(d);
+  setTimeout(liveRender, 50);
+}
+async function liveTuner() {
+  LV.tun = !LV.tun; clearInterval(LV.tt);
+  $('#lvtuner').classList.toggle('on', LV.tun);
+  if (LV.tun) { try { await F.getj('/api/tuner?on=1'); } catch (e) {} LV.tt = setInterval(async () => { if (!LV.tun) return; try { tunShow(await F.getj('/api/tuner')); } catch (e) {} }, 160); }
+  else { try { await F.getj('/api/tuner?on=0'); } catch (e) {} $('#lvnote').textContent = ''; }
+}
+function tunShow(t) {
+  const el = $('#lvnote'), nd = $('#lvneedle');
+  if (!t || !t.ok) { el.textContent = '–'; el.style.color = 'var(--dim)'; nd.style.transform = 'rotate(0deg)'; $('#lvcents').textContent = 'Play a string'; return; }
+  const c = Math.max(-50, Math.min(50, t.c)), col = Math.abs(t.c) < 2 ? 'var(--ok)' : Math.abs(t.c) < 10 ? 'var(--amber)' : 'var(--bad)';
+  el.textContent = t.name + (t.oct ?? ''); el.style.color = col; nd.style.transform = 'rotate(' + (c / 50 * 60).toFixed(1) + 'deg)'; nd.style.background = col;
+  $('#lvcents').textContent = (c > 0 ? '+' : '') + t.c.toFixed(1) + ' cents';
+}
+function liveRender() {
+  if ($('#live').classList.contains('hid')) return;
+  const s = ns(), PS = s.PS || [], i = s.psCur ?? -1, p = PS[i], SN = s.SN;
+  const it = LV.set ? LV.set.items[LV.idx] : null;
+  $('#lvset').textContent = LV.set ? LV.set.name : 'All presets';
+  $('#lvpos').textContent = LV.set ? (LV.idx + 1) + ' / ' + LV.set.items.length : (i >= 0 ? 'Preset ' + (i + 1) : '');
+  $('#lvnum').textContent = i >= 0 ? String(i + 1).padStart(2, '0') : '--';
+  $('#lvname').textContent = it && it.song ? it.song : (p ? p.name : 'Unsaved sound');
+  $('#lvsub').textContent = (it && it.song && p ? p.name : '') + (it && it.note ? (it.song && p ? ' · ' : '') + it.note : '');
+  const nx = LV.set ? LV.set.items[LV.idx + 1] : null, pv = LV.set ? LV.set.items[LV.idx - 1] : null;
+  $('#lvprev').innerHTML = pv ? '<small>PREVIOUS ←</small>' + esc(pv.song || pv.name) : '';
+  $('#lvnext').innerHTML = nx ? '<small>NEXT →</small>' + esc(nx.song || nx.name) : (LV.set ? '<small>END OF THE SET</small>' : '');
+  const sh = 'ABCD'.split('').map((k, j) => '<button class="lvs' + (SN && SN.act === j ? ' on' : '') + '" data-ls="' + j + '">' + k + '<small>' + esc(SN && SN.names ? SN.names[j] || '' : '') + '</small></button>').join('');
+  if ($('#lvsnaps')._h !== sh) { $('#lvsnaps').innerHTML = sh; $('#lvsnaps')._h = sh; $('#lvsnaps').querySelectorAll('[data-ls]').forEach(b => b.onclick = () => F.recallSnap && F.recallSnap(+b.dataset.ls)); }
+  const t = s.PK && s.PK.tempo; $('#lvbpm').textContent = t && t.v > 0 ? (+t.v).toFixed(0) : '---';
+}
+$('#lvx').onclick = liveClose;
+$('#lvtap').onclick = () => { F.doTap && F.doTap(); };
+$('#lvtuner').onclick = liveTuner;
+$('#lvprevb').onclick = () => liveStep(-1);
+$('#lvnextb').onclick = () => liveStep(1);
+$('#blive').onclick = () => liveOpen(SET.d);
+
+/* =====================================================================================
+   8. AGGIORNAMENTI (Studio e firmware) e RICONNESSIONE
+   ===================================================================================== */
+const UPD = { r: null, at: 0 };
+const fwKey = v => { const m = /v?(\d+)([a-z]*)/i.exec(String(v || '')); return m ? [+m[1], m[2].toLowerCase()] : [0, '']; };
+const fwCmp = (a, b) => { const x = fwKey(a), y = fwKey(b); return x[0] - y[0] || x[1].length - y[1].length || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0); };
+async function updCheck(manual) {
+  if (!H.upd) return;
+  try { UPD.r = await H.upd.check(); UPD.at = Date.now(); } catch (e) { if (manual) toast('Could not check: ' + e.message); return; }
+  updUI();
+  if (manual) { const a = updAvail(); toast(a.studio || a.fw ? 'Updates available' : 'Everything is up to date'); }
+}
+function updAvail() {
+  const r = UPD.r || {}, s = ns(), cur = s.S && s.S.fw;
+  const fws = (r.firmware || []).slice().sort((a, b) => fwCmp(b.v, a.v));
+  return { studio: r.studio && r.studio.newer ? r.studio : null, fw: cur && fws[0] && fwCmp(fws[0].v, cur) > 0 ? fws[0] : null, latestFw: fws[0] || null };
+}
+function updUI() {
+  const a = updAvail(), b = $('#bupd');
+  const t = a.studio && a.fw ? 'Updates available' : a.studio ? 'Studio ' + a.studio.v + ' available' : a.fw ? 'Firmware ' + a.fw.v + ' available' : '';
+  b.hidden = !t; b.textContent = t;
+}
+$('#bupd').onclick = () => {
+  const a = updAvail(), r = UPD.r || {};
+  modal('<h3>Updates</h3>' +
+    (a.studio ? '<div class="card2"><b>Namoid Studio ' + esc(a.studio.v) + '</b><p>You have ' + esc(r.app) + '. ' + (r.portable ? 'This is the portable version: download the new one and replace the file.' : 'The installer is downloaded, checked and started; the Studio closes and reopens updated.') + '</p><button class="btn pri" id="ustu">' + (r.portable ? 'Open the download page' : 'Download and install') + '</button></div>' : '') +
+    (a.fw ? '<div class="card2"><b>Firmware ' + esc(a.fw.v) + '</b><p>The pedal has ' + esc(ns().S.fw) + '. It is written only into the Namoid area, like a manual update: presets, captures and settings stay.</p><button class="btn pri" id="ufw">Download and install</button></div>' : '') +
+    '<div class="erow"><button class="btn" data-c>Close</button></div>');
+  $('#mbox').querySelector('[data-c]').onclick = closeModal;
+  const us = $('#ustu'); if (us) us.onclick = async () => {
+    if (r.portable) return H.openExternal(a.studio.page);
+    us.disabled = true; us.textContent = 'Downloading…';
+    try { const d = await H.upd.download(a.studio.url, a.studio.name, a.studio.digest); us.textContent = 'Starting the installer…'; await H.upd.install(d.file); }
+    catch (e) { us.disabled = false; us.textContent = 'Download and install'; toast(e.message); }
+  };
+  const uf = $('#ufw'); if (uf) uf.onclick = async () => {
+    uf.disabled = true; uf.textContent = 'Downloading…';
+    try { const d = await H.upd.download(a.fw.url, a.fw.name, a.fw.digest); closeModal(); tab = 'firmware'; $('#tabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.t === 'firmware')); lastSide = ''; render(); flashData(new Uint8Array(d.data), a.fw.name); }
+    catch (e) { uf.disabled = false; uf.textContent = 'Download and install'; toast(e.message); }
+  };
+};
+setTimeout(() => updCheck(false), 4000);
+setInterval(() => updCheck(false), 6 * 3600 * 1000);
+
+let lastPs = -1;
+L.addEventListener('lost', () => { toast('Connection lost: reconnecting…'); });
+L.addEventListener('reconnected', () => {
+  const want = lastPs;
+  setTimeout(async () => {
+    try { await F.reload(); } catch (e) {}
+    const s = ns();
+    if (want >= 0 && s.psCur !== want && (s.PS || [])[want]) { F.loadPreset(want); toast('Reconnected · back to preset ' + (want + 1)); }
+    else toast('Reconnected');
+  }, 1500);
+});
+
 setInterval(() => { if (L.state === 'on' && M && M.__ns) render(); }, 1000);
 if (frame.contentWindow && frame.contentWindow.__nf) boot();
 
