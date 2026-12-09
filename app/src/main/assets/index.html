@@ -259,6 +259,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .tmeter{position:relative;height:16px;border-radius:8px;background:var(--track)}.tmeter .tz{position:absolute;left:46%;width:8%;top:0;bottom:0;background:var(--ok);opacity:.35;border-radius:8px}
 .tmeter .tc0{position:absolute;left:50%;top:-6px;bottom:-6px;width:2px;background:var(--fg);opacity:.6}.tmeter .tind{position:absolute;top:-5px;width:12px;height:26px;margin-left:-6px;left:50%;border-radius:6px;background:var(--dim);transition:left .12s ease-out}
 .tpc{text-align:center;font-size:15px;color:var(--mut)}
+/* v3.31: in orizzontale i due accordatori stanno affiancati (in verticale uno sopra l'altro) */
+@media (orientation: landscape){.tuner.split .tbody{max-width:none}.tsplit{grid-template-rows:none;grid-template-columns:1fr 1fr;flex:0 1 auto}
+ .tpan{padding:10px 16px;gap:6px}.tpn b{font-size:52px}.tpn span{font-size:18px}}
 .tin2{margin-top:8px;font-family:'Space Grotesk';font-size:22px;text-align:center}.tin2 sub{font-size:12px}
 .ab span{font-size:11.5px;color:var(--mut);line-height:1.4}
 .ab.on{background:var(--s2);border:1.5px solid var(--c);box-shadow:0 0 20px color-mix(in srgb,var(--c) calc(20% * var(--glow)),transparent)}
