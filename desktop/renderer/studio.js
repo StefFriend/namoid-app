@@ -125,7 +125,7 @@ function pedalHTML(b, s) {
   let sub = ''; try { sub = M.short ? M.short(b) : ''; } catch (e) {}
   const star = F.isStu && F.isStu(b) ? '<span class="stu">★</span>' : '';
   const amp = /^(amp|amp2|camp|camp2)$/.test(b);
-  const lane = s.PK && s.PK[b + '.lane'] && (F.dual && F.dual()) ? ['', ' · P1', ' · P2'][Math.round(s.PK[b + '.lane'].v)] || '' : '';
+  const lane = '';
   if (amp) return '<div class="ped amp' + (on || b === 'amp' ? '' : ' off') + (sel === b ? ' sel' : '') + '" style="--c:' + colOf(b) + '" data-b="' + b + '"><div class="face"></div><div class="plate">' + mk + '</div>' +
     '<div class="name">' + esc(B.name) + esc(lane) + '</div><div class="mdl lcd">' + esc(sub) + '</div><div class="grille"></div>' + (b === 'amp' ? '' : '<button class="fsw" data-f="' + b + '" title="On / off"></button>') + '</div>';
   return '<div class="ped' + (on ? '' : ' off') + (sel === b ? ' sel' : '') + '" style="--c:' + colOf(b) + '" data-b="' + b + '"><div class="face"></div>' + star + '<div class="kn">' + mk + '</div><i class="lede"></i>' +
@@ -136,12 +136,38 @@ function renderBoard(s, on) {
   let parts = { pre: [], post: [] };
   try { parts = F.chainParts(); } catch (e) {}
   const ddi = F.ddiOn && F.ddiOn();
+  const bp = $('#bpaths'), Dp = !ddi && F.dual && F.dual();
+  bp.hidden = ddi || !(s.PK && s.PK.paths);
+  const bpt = Dp ? 'One path' : 'Split into two paths';
+  if (bp.textContent !== bpt) bp.textContent = bpt;
+  bp.onclick = () => { try { M.setPaths(Dp ? 0 : 1); } catch (e) {} };
   let h;
   if (ddi) {                                                   /* Dual DI: due canali indipendenti */
     const CH = [['inz', 'gate', 'acou', 'comp', 'eq', 'rev'], ['inz2', 'gate2', 'acou2', 'comp2', 'eq2', 'rev2']];
     $('#chaintitle').textContent = 'Dual DI · two independent channels';
     h = CH.map((c, i) => '<div class="lane"><span class="lab eng">Channel ' + (i + 1) + ' · IN' + (i + 1) + ' → OUT' + (i + 1) + '</span><div class="io" title="IN' + (i + 1) + '"><i></i></div>' +
       c.filter(b => F.hasBlk(b)).map(b => pedalHTML(b, s)).join('') + '<div class="io" title="OUT' + (i + 1) + '"><i></i></div></div>').join('');
+  } else if (F.dual && F.dual()) {                             /* due percorsi: comune → split → Path 1 / Path 2 → merge → comune */
+    const lo = b => { try { return F.laneOf(b); } catch (e) { return 0; } }, has = b => (s.BLK || {})[b];
+    const pre = parts.pre.filter(has), post = parts.post.filter(has);
+    $('#chaintitle').textContent = 'Signal chain · two paths';
+    const plus = (after, lane, before, t) => '<button class="ladd" data-aa="' + esc(after) + '" data-al="' + lane + '" data-ab="' + esc(before || '') + '" title="' + t + '">' + svgI('M12 5v14M5 12h14') + '</button>';
+    const path = n => {
+      const lp = pre.filter(b => lo(b) === n), lq = post.filter(b => lo(b) === n);
+      let am;
+      if (n === 1) am = (F.ampIn ? F.ampIn() : true) ? pedalHTML('amp', s) : '<button class="ghost" data-act="ampon">' + svgI('M12 5v14M5 12h14') + '<span>No NAM amp<br>add it</span></button>';
+      else am = F.inChain('amp2') ? pedalHTML('amp2', s) : (has('amp2') ? '<button class="ghost" data-act="amp2on">' + svgI('M12 5v14M5 12h14') + '<span>No amp<br>add Amp 2</span></button>' : '');
+      return '<div class="path" style="--pc:' + (n === 1 ? 'var(--c-drv,#e0603c)' : 'var(--c-mod,#4aa3ff)') + '"><span class="plab eng">Path ' + n + '</span>' +
+        lp.map(b => pedalHTML(b, s)).join('') + plus(lp.length ? lp[lp.length - 1] : '', n, 'amp', 'Add a block to path ' + n + ' before the amp') + am +
+        lq.map(b => pedalHTML(b, s)).join('') + plus(lq.length ? lq[lq.length - 1] : 'amp', n, '', 'Add a block to path ' + n + ' after the amp') + '</div>';
+    };
+    let pt = ''; try { pt = F.panTxt(); } catch (e) {}
+    h = '<div class="lane dual"><div class="io" title="Input"><i></i></div>' + pre.filter(b => !lo(b)).map(b => pedalHTML(b, s)).join('') +
+      '<div class="node" title="Split: the same signal goes into both paths">' + svgI('M4 12h6M10 12l8-6M10 12l8 6') + '</div>' +
+      '<div class="paths">' + path(1) + path(2) + '</div>' +
+      '<button class="node mix" data-act="mix" title="Merge · ' + esc(pt) + ' (click for the mix)">' + svgI('M4 6l8 6-8 6M12 12h8') + '</button>' +
+      post.filter(b => !lo(b)).map(b => pedalHTML(b, s)).join('') +
+      '<button class="addp" id="addp">' + svgI('M12 5v14M5 12h14') + '<span>Add block</span></button><div class="io" title="Output"><i></i></div></div>';
   } else {
     const seq = parts.pre.concat(['amp']).concat(s.PK && s.PK['amp2.on'] && s.PK['amp2.on'].v > 0.5 ? ['amp2'] : []).concat(parts.post).filter(b => (s.BLK || {})[b]);
     $('#chaintitle').textContent = 'Signal chain · ' + seq.length + ' blocks';
@@ -154,6 +180,13 @@ function renderBoard(s, on) {
   $('#lanes').querySelectorAll('.ped').forEach(e => e.onclick = ev => { if (ev.target.closest('.fsw')) return; sel = e.dataset.b; lastEd = ''; render(); });
   $('#lanes').querySelectorAll('.fsw').forEach(e => e.onclick = () => { const b = e.dataset.f, o = F.isOn(b); F.setv(b + '.on', o ? 0 : 1); });
   const ap = $('#addp'); if (ap) ap.onclick = () => openApp(m => m.openAdd && m.openAdd());
+  $('#lanes').querySelectorAll('.ladd').forEach(e => e.onclick = () => openApp(m => m.openAdd && m.openAdd(e.dataset.aa, +e.dataset.al, e.dataset.ab)));
+  $('#lanes').querySelectorAll('[data-act]').forEach(e => e.onclick = () => {
+    const a = e.dataset.act;
+    if (a === 'ampon') { try { M.addAmp(); } catch (x) {} }
+    else if (a === 'amp2on') F.setv('amp2.on', 1);
+    else if (a === 'mix') openApp(m => m.openEditor && m.openEditor('amp', 'route'));
+  });
   requestAnimationFrame(drawCables);
 }
 function fitBoard() {                                 // la pedaliera si rimpicciolisce per stare nello spazio libero (mai ingrandita)
@@ -172,16 +205,30 @@ function drawCables() {
   const svg = $('#cables'), board = $('#board'), br = board.getBoundingClientRect();
   svg.setAttribute('width', board.scrollWidth); svg.setAttribute('height', board.scrollHeight);
   let d = '';
-  for (const lane of $('#lanes').querySelectorAll('.lane')) {
-  const items = [...lane.querySelectorAll('.io,.ped,.addp')];
-  for (let i = 0; i + 1 < items.length; i++) {
-    const a = items[i].getBoundingClientRect(), b = items[i + 1].getBoundingClientRect();
-    const y1 = a.top + a.height * (items[i].classList.contains('io') ? .5 : .62) - br.top + board.scrollTop, y2 = b.top + b.height * (items[i + 1].classList.contains('io') ? .5 : .62) - br.top + board.scrollTop;
+  const IT = '.io,.ped,.addp,.node,.paths,.ladd,.ghost';
+  const link = (A, B) => {
+    const a = A.getBoundingClientRect(), b = B.getBoundingClientRect();
+    const fa = A.classList.contains('ped') ? .62 : .5, fb = B.classList.contains('ped') ? .62 : .5;
+    const y1 = a.top + a.height * fa - br.top + board.scrollTop, y2 = b.top + b.height * fb - br.top + board.scrollTop;
     const x1 = a.right - br.left + board.scrollLeft, x2 = b.left - br.left + board.scrollLeft;
-    if (x2 < x1) continue;                              // a capo: niente cavo
-    d += 'M' + x1 + ' ' + y1 + ' C' + (x1 + 16) + ' ' + (y1 + 6) + ' ' + (x2 - 16) + ' ' + (y2 + 6) + ' ' + x2 + ' ' + y2;
-  }
-  }
+    if (x2 < x1) return;                                // a capo: niente cavo
+    const k = Math.max(16, Math.min(60, (x2 - x1) * .5));
+    d += 'M' + x1 + ' ' + y1 + ' C' + (x1 + k) + ' ' + (y1 + (y1 === y2 ? 6 : 0)) + ' ' + (x2 - k) + ' ' + (y2 + (y1 === y2 ? 6 : 0)) + ' ' + x2 + ' ' + y2;
+  };
+  const seq = cont => {                                  // ritorna i primi e gli ultimi elementi di una sequenza (i percorsi paralleli si aprono e si chiudono)
+    let heads = null, tails = null;
+    for (const c of cont.children) {
+      if (!c.matches(IT)) continue;
+      let hh, tt;
+      if (c.classList.contains('paths')) { hh = []; tt = []; for (const p of c.children) { const r = seq(p); if (r.h) { hh.push(...r.h); tt.push(...r.t); } } if (!hh.length) continue; }
+      else { hh = [c]; tt = [c]; }
+      if (tails) for (const a of tails) for (const b of hh) link(a, b);
+      if (!heads) heads = hh;
+      tails = tt;
+    }
+    return { h: heads, t: tails };
+  };
+  for (const lane of $('#lanes').querySelectorAll('.lane')) seq(lane);
   svg.innerHTML = '<path d="' + d + '" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" opacity=".6"/><path d="' + d + '" fill="none" stroke="#2c2f36" stroke-width="4.5" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.2" stroke-linecap="round" transform="translate(0,-1)"/>';
 }
 window.addEventListener('resize', () => requestAnimationFrame(drawCables));
@@ -260,6 +307,8 @@ function renderEditor(s, on) {
   }
   const ps = editorParams(b);
   const kn = ps.filter(p => !p.n && !isTog(p)), sw = ps.filter(p => p.n || isTog(p)).map(p => p.n ? p : Object.assign({}, p, { n: ['Off', 'On'] }));
+  const lp = PK[b + '.lane'];
+  if (lp && lp.n && F.dual && F.dual() && !/^(amp|amp2|inz)$/.test(b)) sw.unshift(Object.assign({}, lp, { l: 'Path' }));
   h += '<div class="knobs" style="--c:' + col + '">' +
     kn.map(p => '<div class="kw"><span class="kl">' + esc(p.l) + '</span>' + knobSVG(p, col) + '<span class="kv lcd" data-kv="' + esc(p.k) + '">' + esc(fmtv(p)) + '</span></div>').join('') +
     sw.map(p => '<div class="sel3"><span class="kl">' + esc(p.l) + '</span><div class="segs">' + p.n.map((n, i) => '<button class="' + (Math.round(p.v) === i ? 'on' : '') + '" data-mk="' + esc(p.k) + '" data-v="' + i + '">' + esc(n) + '</button>').join('') + '</div></div>').join('') +

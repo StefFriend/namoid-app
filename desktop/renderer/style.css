@@ -185,3 +185,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 #welcome .glow{width:120px;height:120px;border-radius:30px;background:conic-gradient(from 210deg,var(--amber),var(--amber2),#ff4f4f,var(--amber));box-shadow:0 0 60px rgba(255,160,60,.35);display:grid;place-items:center}
 #welcome .glow i{width:76px;height:76px;border-radius:20px;background:#0b0c0e;box-shadow:inset 0 0 20px rgba(0,0,0,.8)}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2a2e36;border-radius:6px;border:2px solid transparent;background-clip:padding-box}
+
+/* ---------- due percorsi ---------- */
+.lane.dual{align-items:center}
+.lane.dual .io{margin-bottom:0}
+.paths{display:flex;flex-direction:column;gap:26px;flex:none}
+.path{position:relative;display:flex;align-items:flex-end;gap:26px;padding:28px 16px 14px;border:1px dashed color-mix(in srgb,var(--pc) 50%,transparent);border-radius:18px;background:color-mix(in srgb,var(--pc) 6%,transparent)}
+.path .plab{position:absolute;left:16px;top:8px;color:var(--pc);font-weight:700}
+.node{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;color:#c9ccd3;border:1px solid #000;background:radial-gradient(circle at 40% 35%,#3a3d44,#141518 70%);box-shadow:0 4px 8px rgba(0,0,0,.6)}
+.node.mix{cursor:pointer;color:var(--amber)}
+.node.mix:hover{box-shadow:0 0 14px rgba(255,170,60,.45)}
+.ladd{width:32px;height:32px;border-radius:50%;flex:none;align-self:center;display:grid;place-items:center;border:1px dashed #50555f;background:#15171b;color:#9aa0ab}
+.ladd:hover{border-color:var(--amber);color:var(--amber)}
+.ghost{width:150px;height:150px;flex:none;align-self:center;border-radius:12px;border:1px dashed #50555f;background:rgba(255,255,255,.02);color:#9aa0ab;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:12px;line-height:1.35}
+.ghost:hover{border-color:var(--amber);color:var(--amber)}

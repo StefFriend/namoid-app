@@ -9,6 +9,8 @@ Editor da scrivania per il pedale Namoid, collegato col **cavo USB**.
 
 Zoom: si adatta da solo allo schermo (anche con ridimensionamento Windows al 125–150%); **Ctrl −** / **Ctrl +** (o Ctrl + rotellina) per rimpicciolire/ingrandire (memorizzato), **Ctrl 0** per tornare all'adattamento automatico.
 
+Due percorsi: pulsante **Split into two paths / One path** sopra la pedaliera; si vedono la parte comune, la divisione, Path 1 (con Amp) e Path 2 (con Amp 2 o senza ampli), l'unione (clic = mix) e la parte comune finale. I **+** dentro ogni percorso aggiungono un blocco prima o dopo l'ampli; nell'editor di un blocco **Path** lo sposta (Both paths / Path 1 / Path 2).
+
 Editor del blocco: la maniglia in alto lo ridimensiona (doppio clic = automatico); la pedaliera si rimpicciolisce per restare tutta visibile.
 
 Serve il firmware **v55q** o successivo (canale `apx` sulla seriale). Il collegamento parte a 115200 e passa a 921600; chiudendo lo Studio il pedale torna da solo a 115200 dopo 15 s.
