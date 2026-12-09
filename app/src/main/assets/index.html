@@ -253,6 +253,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .ab .t svg{width:24px;height:24px}
 .ab b{font-family:'Space Grotesk';font-size:15px}
 .ab[disabled]{opacity:.38;filter:grayscale(1)}
+.tsplit{display:grid;grid-template-rows:1fr 1fr;gap:14px;width:100%;flex:1}.tsplit.hid,.tuner.split .gauge,.tuner.split .tnote,.tuner.split #tcents,.tuner.split #thz,.tuner.split #tstr,.tuner.split #tin2{display:none}
+.tpan{background:var(--s2);border:1px solid var(--line);border-radius:22px;padding:14px 18px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.tph{display:flex;justify-content:space-between;align-items:center}.tpn{text-align:center;font-family:'Space Grotesk';line-height:1}.tpn b{font-size:72px;color:var(--dim)}.tpn span{font-size:22px;color:var(--mut);margin-left:4px}
+.tmeter{position:relative;height:16px;border-radius:8px;background:var(--track)}.tmeter .tz{position:absolute;left:46%;width:8%;top:0;bottom:0;background:var(--ok);opacity:.35;border-radius:8px}
+.tmeter .tc0{position:absolute;left:50%;top:-6px;bottom:-6px;width:2px;background:var(--fg);opacity:.6}.tmeter .tind{position:absolute;top:-5px;width:12px;height:26px;margin-left:-6px;left:50%;border-radius:6px;background:var(--dim);transition:left .12s ease-out}
+.tpc{text-align:center;font-size:15px;color:var(--mut)}
 .tin2{margin-top:8px;font-family:'Space Grotesk';font-size:22px;text-align:center}.tin2 sub{font-size:12px}
 .ab span{font-size:11.5px;color:var(--mut);line-height:1.4}
 .ab.on{background:var(--s2);border:1.5px solid var(--c);box-shadow:0 0 20px color-mix(in srgb,var(--c) calc(20% * var(--glow)),transparent)}
@@ -764,6 +770,10 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 <div class="tuner hid" id="tuner" role="dialog" aria-label="Tuner">
   <div class="tt"><b>Tuner</b><span class="pill" id="tlvl">IN –</span><button class="close" id="tclose" aria-label="Close the tuner"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="tbody">
+    <div class="tsplit hid" id="tsplit">
+      <div class="tpan" id="tp1"><div class="tph"><span class="tag">IN1</span><span class="small mut tpl"></span></div><div class="tpn"><b class="tpb">–</b><span class="tpo"></span></div><div class="tmeter"><i class="tz"></i><i class="tc0"></i><i class="tind"></i></div><div class="tpc">Play a string</div></div>
+      <div class="tpan" id="tp2"><div class="tph"><span class="tag">IN2</span><span class="small mut tpl"></span></div><div class="tpn"><b class="tpb">–</b><span class="tpo"></span></div><div class="tmeter"><i class="tz"></i><i class="tc0"></i><i class="tind"></i></div><div class="tpc">Play a string</div></div>
+    </div>
     <div class="gauge">
       <svg viewBox="0 0 320 190" aria-hidden="true">
         <g id="gticks"></g>
@@ -2727,6 +2737,7 @@ const STR = [[40, 'E', '6'], [45, 'A', '5'], [50, 'D', '4'], [55, 'G', '3'], [59
   $('#garc').setAttribute('d', 'M ' + (160 - R * Math.sin(Math.PI / 3)).toFixed(1) + ' ' + (170 - R * Math.cos(Math.PI / 3)).toFixed(1) + ' A ' + R + ' ' + R + ' 0 0 1 ' + (160 + R * Math.sin(Math.PI / 3)).toFixed(1) + ' ' + (170 - R * Math.cos(Math.PI / 3)).toFixed(1));
   $('#tstr').innerHTML = STR.map(s => '<div data-n="' + s[0] + '">' + s[1] + '<small>' + s[2] + '</small></div>').join('');
 })();
+const tLastS = {};
 function tunerShow(t){
   tref = Math.round(t.ref); tmute = t.mute;
   $('#tref').textContent = tref + ' Hz'; $('#tmute').classList.toggle('on', !!t.mute);
@@ -2745,6 +2756,22 @@ function tunerShow(t){
     if (Date.now() - tLast > 800) { $('#tnote').textContent = '–'; $('#toct').textContent = ''; $('#gneedle').style.transform = 'rotate(0deg)'; }
   }
   if (t.ok) tLast = Date.now();
+  /* v3.30: Dual DI = schermo diviso, IN1 sopra e IN2 sotto, ciascuno col suo strumento */
+  $('#tuner').classList.toggle('split', !!t.in2);
+  $('#tsplit').classList.toggle('hid', !t.in2);
+  if (t.in2) {
+    const pan = (id, u) => { const P = $(id), c = !u.ok ? 'var(--dim)' : Math.abs(u.c) < 2 ? 'var(--ok)' : Math.abs(u.c) < 10 ? 'var(--warn)' : 'var(--bad)';
+      const k = id === '#tp1' ? 'l1' : 'l2';
+      if (u.ok) tLastS[k] = Date.now();
+      const hold = !u.ok && Date.now() - (tLastS[k] || 0) < 800;
+      P.querySelector('.tpl').textContent = Math.round(u.lvl) + ' dB';
+      if (u.ok) { P.querySelector('.tpb').textContent = u.name; P.querySelector('.tpo').textContent = u.oct;
+        P.querySelector('.tpc').textContent = (Math.abs(u.c) < 2 ? 'In tune · ' : u.c < 0 ? 'Flat · ' : 'Sharp · ') + (u.c > 0 ? '+' : '') + u.c.toFixed(1) + ' c · ' + u.hz.toFixed(1) + ' Hz';
+        P.querySelector('.tind').style.left = (50 + Math.max(-50, Math.min(50, u.c))) + '%'; }
+      else if (!hold) { P.querySelector('.tpb').textContent = '–'; P.querySelector('.tpo').textContent = ''; P.querySelector('.tpc').textContent = 'Play a string'; P.querySelector('.tind').style.left = '50%'; }
+      P.querySelector('.tpb').style.color = u.ok || hold ? c : 'var(--dim)'; P.querySelector('.tind').style.background = u.ok ? c : 'var(--dim)'; };
+    pan('#tp1', t); pan('#tp2', t.in2);
+  }
   const i2 = $('#tin2');                                   /* v3.27: Dual DI, secondo accordatore (IN2) */
   if (t.in2) {
     const u = t.in2, c2 = !u.ok ? 'var(--dim)' : Math.abs(u.c) < 2 ? 'var(--ok)' : Math.abs(u.c) < 10 ? 'var(--warn)' : 'var(--bad)';
