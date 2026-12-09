@@ -1,0 +1,31 @@
+{
+  "name": "namoid-desktop",
+  "productName": "Namoid Studio",
+  "version": "1.0.0",
+  "description": "Namoid Studio: desktop editor for the Namoid pedal (USB)",
+  "main": "main.js",
+  "author": "Stefano Antonio Amico",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "prep": "node prep.js",
+    "start": "node prep.js && electron .",
+    "dist": "node prep.js && electron-builder --win nsis portable --publish never"
+  },
+  "dependencies": {
+    "esptool-js": "0.7.1"
+  },
+  "devDependencies": {
+    "electron": "38.8.6",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "it.amico.namoid.studio",
+    "productName": "Namoid Studio",
+    "files": ["main.js", "preload.js", "renderer/**", "node_modules/esptool-js/**", "package.json"],
+    "directories": { "output": "dist" },
+    "win": { "icon": "build/icon.png", "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "NamoidStudio-Setup-${version}.exe" },
+    "portable": { "artifactName": "NamoidStudio-${version}-portable.exe" }
+  }
+}

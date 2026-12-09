@@ -1,0 +1,14 @@
+# Namoid Studio (Windows)
+
+Editor da scrivania per il pedale Namoid, collegato col **cavo USB**.
+
+- Pedaliera da studio: catena dei blocchi come pedali, manopole grandi (trascina in verticale, Shift = fine, rotella, doppio clic = valore a mano), modelli (★ = qualità Studio), catture e IR.
+- Rack in alto: preset (Ctrl+frecce), snapshot A–D, tap tempo, accordatore, livelli e carico dei due core.
+- Barra laterale: preset (clic = carica, tasto destro = salva / nuovo / elimina), Library (trascina file .nam e .wav), Backup (tutti i preset, ripristino, esporta/importa un preset), Firmware (aggiornamento dal PC, solo nell'area Namoid 0xA0000).
+- **App view**: dentro c'è la stessa interfaccia dell'app Android (MIDI, Setup, accordatore, snapshot, aggiunta e ordine dei blocchi, pedale d'espressione…), che va sul cavo USB invece che sul Bluetooth.
+
+Serve il firmware **v55q** o successivo (canale `apx` sulla seriale). Il collegamento parte a 115200 e passa a 921600; chiudendo lo Studio il pedale torna da solo a 115200 dopo 15 s.
+
+Prove senza pedale: `npm install`, poi `set NAMOID_DEMO=1 && npm start` (risposte registrate dal pedale).
+
+Build: GitHub Actions (`.github/workflows/desktop.yml`) → release **studio** con `NamoidStudio-Setup-x.y.z.exe` e la versione portatile.

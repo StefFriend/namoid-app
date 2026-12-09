@@ -3,3 +3,8 @@ build/
 local.properties
 *.iml
 .idea/
+!desktop/build/
+desktop/node_modules/
+desktop/dist/
+desktop/renderer/mobile.html
+desktop/renderer/vendor/

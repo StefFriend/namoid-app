@@ -1,0 +1,24 @@
+/* Namoid Studio: la stessa interfaccia dell'app Android, dentro lo Studio. Qui si finge il "NamoidBridge" di Android:
+   le richieste vanno al collegamento USB della finestra principale (parent.NamoidLink). */
+'use strict';
+(function () {
+  const P = window.parent, L = P.NamoidLink;
+  window.NAMOID_USB = true;
+  window.prompt = (m, d) => { try { return P.studioHost.promptSync(String(m || ''), d == null ? '' : String(d)); } catch (e) { return null; } };
+  const st = (s, t) => { try { window.nmStatus && window.nmStatus(s, t); } catch (e) {} };
+  const map = { on: 2, busy: 1, off: 0 };
+  L.addEventListener('state', e => st(map[e.detail.state] ?? 0, e.detail.info || ''));
+  window.NamoidBridge = {
+    request(id, url, b64) {
+      L.request(String(url), b64 || null).then(r => window.nmResp(id, r.status, r.text), e => window.nmFail(id, e.message || 'error'));
+    },
+    ready() { setTimeout(() => st(map[L.state] ?? 0, L.info || 'Connect the pedal with the USB cable'), 0); },
+    connect() { P.studio && P.studio.connect(); },
+    theme() {},
+    saveFile(name, txt) { P.studio && P.studio.saveText(name, txt); },
+    t3kApi(id) { setTimeout(() => window.t3kResp && window.t3kResp(id, 0, '{"error":"TONE3000 is available in the phone app"}'), 0); },
+    t3kLoggedIn() { return false; },
+    t3kOpen() { P.studio && P.studio.toast('TONE3000 is available in the phone app. Here you can drag .nam files onto the Library.'); },
+    t3kLogout() {}, t3kDownload() {}
+  };
+})();

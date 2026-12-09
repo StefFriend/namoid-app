@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Namoid Studio</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: data: blob:; style-src 'self' app: 'unsafe-inline'; script-src 'self' app: 'unsafe-inline'; connect-src 'self' app:">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="title">
+    <div class="logo"><i></i>NAMOID <span>STUDIO</span></div>
+    <div class="sp"></div>
+    <div class="pill"><span class="led" id="cled"></span><span id="ctext">Not connected</span></div>
+    <button class="btn pri" id="bconnect">Connect USB</button>
+    <button class="btn" id="bapp" title="The full phone-app interface: MIDI, setup, tuner, snapshots, add and reorder blocks">App view</button>
+  </header>
+
+  <section id="rack">
+    <div class="unit" id="presetUnit">
+      <span class="eng">Preset</span>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="hw" id="pprev" title="Previous preset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="lcd" id="plcd" style="flex:1"><div class="num" id="pnum">--</div><div class="nm"><b id="pname">Namoid</b><span id="psub">CONNECT THE PEDAL</span></div></div>
+        <button class="hw" id="pnext" title="Next preset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="btn" id="psave" title="Save the current sound">Save</button>
+      </div>
+    </div>
+    <div class="unit"><span class="eng">Snapshots</span><div class="snaps" id="snaps"></div></div>
+    <div class="unit" id="tapUnit"><span class="eng">Tempo</span>
+      <div style="display:flex;gap:10px;align-items:center"><div class="lcd" id="bpm">---<small>BPM</small></div><button class="hw" id="tap" title="Tap tempo" style="width:54px;height:54px;font:700 12px 'Space Grotesk'">TAP</button></div></div>
+    <div class="unit"><span class="eng">Tuner</span><button class="hw" id="btuner" style="width:54px;height:54px" title="Tuner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18a8 8 0 1 1 16 0M12 18l4-7"/></svg></button></div>
+    <div class="unit"><span class="eng">Levels &amp; DSP</span>
+      <div class="meters">
+        <div class="mcol"><div class="meter"><i id="min"></i></div><span class="eng">In</span></div>
+        <div class="mcol"><div class="meter"><i id="mout"></i></div><span class="eng">Out</span></div>
+        <div class="mcol"><div class="meter"><i id="mc0"></i></div><span class="eng">Core 0</span></div>
+        <div class="mcol"><div class="meter"><i id="mc1"></i></div><span class="eng">Core 1</span></div>
+      </div></div>
+  </section>
+
+  <aside id="side">
+    <div id="tabs"><button data-t="presets" class="on">Presets</button><button data-t="library">Library</button><button data-t="backup">Backup</button><button data-t="firmware">Firmware</button></div>
+    <div id="sbody"></div>
+  </aside>
+
+  <main id="board">
+    <div class="toolbar"><span class="eng" id="chaintitle">Signal chain</span>
+      <button class="btn" id="badd">+ Add block</button><button class="btn" id="border">Reorder</button></div>
+    <div id="lanes"></div>
+    <svg id="cables"></svg>
+    <div id="welcome"><div class="glow"><i></i></div><div class="big">NAMOID STUDIO</div><div>Connect the pedal with the USB cable, then press <b>Connect USB</b>.</div><button class="btn pri" id="bconnect2">Connect USB</button></div>
+  </main>
+
+  <section id="editor" class="hid"></section>
+</div>
+
+<div id="appview" class="hid"><div class="wrap"><div class="bar2"><span class="eng" style="flex:1">App view · everything the phone app does</span><button class="btn" id="bappx">Close</button></div><iframe id="mframe" src="mobile.html"></iframe></div></div>
+<div id="modal" class="hid"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script src="serial.js"></script>
+<script type="module" src="studio.js"></script>
+</body>
+</html>

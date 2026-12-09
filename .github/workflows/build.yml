@@ -3,7 +3,9 @@ on:
   push:
     paths-ignore:
       - 'tools/**'
+      - 'desktop/**'
       - '.github/workflows/flasher.yml'
+      - '.github/workflows/desktop.yml'
   workflow_dispatch:
 permissions:
   contents: write
