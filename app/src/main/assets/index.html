@@ -1052,11 +1052,11 @@ function bindRange(r, k){
 
 /* ===================== pedali: per ogni tasto A..D i blocchi "Block on/off" su CC 20..23 ===================== */
 function fsGroups(){
-  const g = [0, 1, 2, 3].map(i => ({ key: 'ABCD'[i], cc: 20 + i, blks: [], idx: [], snap: null, sidx: -1, tap: -1 }));
+  const g = [0, 1, 2, 3].map(i => ({ key: 'ABCD'[i], cc: 20 + i, blks: [], idx: [], snap: null, sidx: -1, tap: -1, fa: -1 }));
   if (MD && MD.map) MD.map.forEach((m, i) => {
     if (m && m.a === 0 && m.t === 0 && m.n >= 20 && m.n <= 23 && BLK[m.k]) { const x = g[m.n - 20]; if (!x.blks.includes(m.k)) { x.blks.push(m.k); x.idx.push(i); } }
     if (m && m.a === 8 && m.t === 0 && m.n >= 20 && m.n <= 23 && hasSnap()) { const x = g[m.n - 20]; x.snap = Math.round(m.v); x.sidx = i; }
-    if (m && m.a === 6 && m.t === 0 && m.n >= 20 && m.n <= 23) g[m.n - 20].tap = i;
+    if (m && (m.a === 6 || m.a === 7 || m.a === 9) && m.t === 0 && m.n >= 20 && m.n <= 23) { g[m.n - 20].tap = i; g[m.n - 20].fa = m.a; }   /* v3.29: Tap, Tuner, Looper */
   });
   return g;
 }
@@ -1099,13 +1099,14 @@ async function recallSnap(i){
 async function setFsMode(key, mode){
   if (!MD) return;
   const f = fsGroups()['ABCD'.indexOf(key)], k = 'ABCD'.indexOf(key);
-  if (mode !== 'tap' && f.tap >= 0) await midiApi('/api/mididel?i=' + f.tap);
-  if (mode === 'tap' && f.tap < 0){
+  const FA = {tap: 6, tuner: 7, loop: 9}, want = FA[mode];
+  if (f.tap >= 0 && f.fa !== want) await midiApi('/api/mididel?i=' + f.tap);
+  if (want && (f.tap < 0 || f.fa !== want)){
     for (const i of f.idx) await midiApi('/api/mididel?i=' + i);
     if (f.snap !== null) await midiApi('/api/mididel?i=' + f.sidx);
     const j = MD.map.findIndex(m => !m);
     if (j < 0) return toast('MIDI table full: delete a mapping in Setup');
-    await midiApi('/api/midiset?i=' + j + '&t=0&n=' + f.cc + '&m=0&a=6');
+    await midiApi('/api/midiset?i=' + j + '&t=0&n=' + f.cc + '&m=0&a=' + want);
   }
   if (mode === 'snap' && f.snap === null){
     for (const i of f.idx) await midiApi('/api/mididel?i=' + i);
@@ -1176,6 +1177,11 @@ function renderPlay(){
   const G4 = fsGroups();
   $('#fscap').textContent = G4.some(f => f.snap !== null) ? 'Footswitches · snapshots' : 'Footswitches';
   const fsH = G4.map(f => {
+    if (f.tap >= 0 && f.fa !== 6){                     /* v3.29: Tuner o Looper sul tasto */
+      const tn = f.fa === 7;
+      return '<button class="fsw on" data-k="' + f.key + '" data-fn="' + f.fa + '" style="--c:var(--acc)"><div class="h"><span class="k">' + f.key + '</span><i class="lamp"></i></div>' +
+        '<div class="m"><span class="t">' + svg(tn ? 'filt' : 'dly') + '</span><span class="n"><b>' + (tn ? 'Tuner' : 'Looper') + '</b><span>' + (tn ? 'press to tune' : 'rec · play · overdub') + '</span></span></div><span class="s">' + (tn ? 'TUNER' : 'LOOP') + '</span></button>';
+    }
     if (f.tap >= 0){
       const t = PK['tempo'];
       return '<button class="fsw on" data-k="' + f.key + '" data-tap="1" style="--c:var(--acc)"><div class="h"><span class="k">' + f.key + '</span><i class="lamp"></i></div>' +
@@ -1197,6 +1203,8 @@ function renderPlay(){
   if (put($('#fs'), fsH)) $('#fs').querySelectorAll('.fsw').forEach(e => e.onclick = () => {
     if (e.dataset.sn !== undefined) return recallSnap(+e.dataset.sn);
     if (e.dataset.tap) return doTap();
+    if (e.dataset.fn === '7') return typeof openTuner === 'function' ? openTuner() : getj('/api/tuner?on=1');
+    if (e.dataset.fn === '9') return getj('/api/looper?a=press').then(d => toast('Looper: ' + (['off', 'empty', 'recording', 'playing', 'overdubbing', 'stopped'][d.st] || '')));
     const f = fsGroups()['ABCD'.indexOf(e.dataset.k)]; if (f.blks.length) toggleGroup(f.blks); else openFs(e.dataset.k); });
   renderTap();
   const v = PK['out.vol']; if (v && dragging !== 'out.vol'){ const r = $('#vol'); r.min = v.min; r.max = v.max; r.step = v.step; r.value = v.v; rangeFill(r); $('#volv').textContent = fmt(v, v.v); }
@@ -1310,7 +1318,7 @@ function renderModeBar(){
   const FSW_HELP = ['Press: mute on/off.', 'Press: switches the blocks you marked in their Switch tab · hold: mute.', 'Press in time to set the tempo of delays and modulations · hold: mute.',
     'Press: tuner on/off (in Dual DI two tuners, one per input, split screen) · hold: mute.', 'Press: record › play › overdub · double press: stop · hold 1 s: undo the last overdub · hold 2.5 s: clear.'];
   const fm = PK['fsw.mode'], fh = fm ? FSW_HELP[Math.round(fm.v)] || '' : '';
-  if (put(M, '<div class="ddibar">' + seg('ddi', 'Mode') + seg('fsw.mode', 'What the pedal footswitch does') + (fh ? '<span class="note" style="flex-basis:100%">' + esc(fh) + '</span>' : '') + '</div>'))
+  if (put(M, '<div class="ddibar">' + seg('ddi', 'Mode') + '</div>'))
     M.querySelectorAll('[data-mk]').forEach(e => e.onclick = () => setv(e.dataset.mk, +e.dataset.v));
 }
 /* Dual DI: due colonne, un canale ciascuna. Tocca un blocco per modificarlo, il tasto lo accende o spegne. */
@@ -2061,13 +2069,16 @@ function renderFs(){
   const pst = !MD ? '–' : !MD.pen ? 'Bluetooth footswitch off' : conn !== 2 ? 'Needs the Bluetooth connection' : PSTATE[MD.ped] || '–';
   const blks = noAmp2(ORD.length ? ORD : defOrd()).concat(['amp2']).filter(b => b !== 'amp' && hasBlk(b) && (inChain(b) || cur.blks.includes(b)));
   const nx = MD && MD.map.find(m => m && m.a === 3), pv = MD && MD.map.find(m => m && m.a === 4);
-  const isTap = cur.tap >= 0, isSn = !isTap && cur.snap !== null, si = isSn ? cur.snap : 'ABCD'.indexOf(fsSel);
+  const isTap = cur.tap >= 0, fa = cur.fa, isSn = !isTap && cur.snap !== null, si = isSn ? cur.snap : 'ABCD'.indexOf(fsSel);
+  const FN_BOX = {6: ['taps the tempo', 'Tap at least twice. Delays and modulations with Sync follow the tempo; a delay without Sync takes the quarter note. The tempo is saved with the preset.'],
+    7: ['opens the tuner', 'Press to open or close the tuner. The outputs are muted while tuning (you can change it in the tuner). In Dual DI the screen splits: IN1 on top, IN2 below, tuned at the same time.'],
+    9: ['runs the looper', 'Press: record › play › overdub › play… · double press: stop · hold 1 s: undo (or redo) the last overdub · hold 2.5 s: clear. The loop is recorded after the whole chain, up to about 30 s.']};
   let h = '<div class="grab"></div><div class="shd"><div class="tx"><b>Footswitches</b><span class="small mut">' + esc(MD && MD.ped === 3 && MD.pname ? MD.pname : 'Bluetooth footswitch') + ' · ' + esc(pst) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
     '<div class="pedal">' + G4.map(f => { const c = f.snap !== null ? 'var(--st)' : f.blks.length ? cvar(f.blks[0]) : '#3A404C';
       return '<button class="' + (f.key === fsSel ? 'on' : '') + '" style="--c:' + c + '" data-pk="' + f.key + '" aria-pressed="' + (f.key === fsSel) + '" aria-label="Switch ' + f.key + '"><span class="pl" style="background:' + c + ';box-shadow:0 0 8px ' + c + '"></span><span class="pk"><i></i></span><span class="pn">' + f.key + '</span></button>'; }).join('') + '</div>' +
     '<span class="note">' + ((pv || nx) ? 'Preset −/+ on ' + [pv ? 'CC ' + pv.n : '', nx ? 'CC ' + nx.n : ''].filter(Boolean).join(' / ') : 'Program Change 1–' + Math.min(128, PSN()) + ' recalls the presets') + '</span>' +
-    '<div class="segw"><span>Switch ' + fsSel + ' does</span><div class="seg" id="fmode">' + (hasSnap() ? '<button class="' + (isSn ? 'on' : '') + '" data-m="snap">Snapshot</button>' : '') + '<button class="' + (isSn || isTap ? '' : 'on') + '" data-m="blocks">Blocks on/off</button><button class="' + (isTap ? 'on' : '') + '" data-m="tap">Tap tempo</button></div></div>' +
-    (isTap ? '<div class="box"><b class="g" style="font-size:18px">Switch ' + fsSel + ' taps the tempo</b><span class="note">Tap at least twice. Delays and modulations with Sync follow the tempo; a delay without Sync takes the quarter note. The tempo is saved with the preset.</span></div>' : isSn ? '<div class="box"><div class="row"><b class="g sp" style="font-size:18px">Snapshot ' + 'ABCD'[si] + '</b>' + (SN.act === si ? '<span class="tag" style="background:color-mix(in srgb,var(--st) 14%,transparent);color:var(--st)">ACTIVE</span>' : '') + '</div>' +
+    '<div class="segw"><span>Switch ' + fsSel + ' does</span><div class="seg wrap" id="fmode">' + (hasSnap() ? '<button class="' + (isSn ? 'on' : '') + '" data-m="snap">Snapshot</button>' : '') + '<button class="' + (isSn || isTap ? '' : 'on') + '" data-m="blocks">Blocks on/off</button><button class="' + (fa === 6 ? 'on' : '') + '" data-m="tap">Tap tempo</button><button class="' + (fa === 7 ? 'on' : '') + '" data-m="tuner">Tuner</button><button class="' + (fa === 9 ? 'on' : '') + '" data-m="loop">Looper</button></div></div>' +
+    (isTap ? '<div class="box"><b class="g" style="font-size:18px">Switch ' + fsSel + ' ' + FN_BOX[fa][0] + '</b><span class="note">' + FN_BOX[fa][1] + '</span></div>' : isSn ? '<div class="box"><div class="row"><b class="g sp" style="font-size:18px">Snapshot ' + 'ABCD'[si] + '</b>' + (SN.act === si ? '<span class="tag" style="background:color-mix(in srgb,var(--st) 14%,transparent);color:var(--st)">ACTIVE</span>' : '') + '</div>' +
       '<input class="sninp" id="snname" maxlength="12" placeholder="Name, e.g. Solo" value="' + esc(SN.names[si] || '') + '" aria-label="Snapshot name">' +
       '<div class="row"><button class="sp" id="snrec"' + (SN.act === si ? ' disabled' : '') + '>Recall it now</button><button class="sp" id="sncopy"' + (SN.act === si ? ' disabled' : '') + '>Copy the current sound here</button></div>' +
       '<span class="note">A snapshot remembers which blocks and amps are on, the models and settings, the amp levels and the path mix. While it is active, every change goes into it. Order, paths, captures and IRs belong to the preset. Save the preset to keep the snapshots.</span></div>'
@@ -2660,7 +2671,7 @@ $('#rfs').onclick = () => openFs('A');
 
 /* ===================== MIDI ===================== */
 const MTYPE = ['CC', 'PC', 'Note'], MMODE = ['toggle on press', 'follow (>=64 on)', 'continuous (pedal)', 'any value'];
-const MACT = ['Block on/off', 'Parameter', 'Preset', 'Preset +1', 'Preset -1', 'Mute', 'Tap tempo', 'Tuner', 'Snapshot'];
+const MACT = ['Block on/off', 'Parameter', 'Preset', 'Preset +1', 'Preset -1', 'Mute', 'Tap tempo', 'Tuner', 'Snapshot', 'Looper'];
 async function midiApi(u){ try { const d = await getj(u); if (d.err) toast(d.err); else if (d.map) { MD = d; renderMidi(); renderFs(); if (view === 'setup') renderSetup(); if (view === 'play') renderPlay(); if (view === 'chain' && !dragging) renderChain(); if (edB && !dragging) renderEditor(); } return d; } catch(e) {} }
 function openMidi(){ $('#sheet').classList.remove('hid'); renderMidi(); midiApi('/api/midi'); }
 function renderMidi(){
