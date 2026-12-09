@@ -20,7 +20,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* ---------- struttura ---------- */
 #app{display:grid;grid-template-rows:40px auto 1fr auto;grid-template-columns:280px 1fr;height:100vh}
-#title{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 160px 0 16px;-webkit-app-region:drag;background:linear-gradient(#111317,#0e0f12);border-bottom:1px solid #000}
+#title{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 var(--wcr,160px) 0 16px;-webkit-app-region:drag;background:linear-gradient(#111317,#0e0f12);border-bottom:1px solid #000}
 #title .logo{display:flex;align-items:center;gap:10px;font:700 14px 'Space Grotesk','Bahnschrift',sans-serif;letter-spacing:.32em}
 #title .logo i{width:18px;height:18px;border-radius:5px;background:conic-gradient(from 210deg,var(--amber),var(--amber2),#ff4f4f,var(--amber));box-shadow:0 0 14px rgba(255,160,60,.45)}
 #title .logo span{color:var(--mut);font-weight:500;letter-spacing:.28em}
@@ -99,7 +99,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #board{position:relative;overflow:auto;padding:26px 28px 40px;min-height:0}
 #board .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:18px}
 #board .toolbar .eng{margin-right:auto}
-.lane{position:relative;display:flex;align-items:flex-end;gap:26px;padding:26px 4px 22px;flex-wrap:nowrap;width:max-content;min-width:100%}
+.lane{position:relative;display:flex;align-items:flex-end;gap:26px;padding:26px 4px 22px;flex-wrap:nowrap;width:max-content}
 .lane .lab{position:absolute;left:0;top:-6px}
 #cables{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .ped{--c:#888;position:relative;width:132px;height:196px;border-radius:14px;cursor:pointer;flex:none;
@@ -134,33 +134,38 @@ button{font:inherit;color:inherit;cursor:pointer}
 .io i{width:18px;height:18px;border-radius:50%;background:#050506;box-shadow:inset 0 2px 3px #000,0 0 0 3px #6c717b}
 
 /* ---------- editor ---------- */
-#editor{grid-column:2;border-top:1px solid #000;background:linear-gradient(#1b1d22,#141519);box-shadow:0 -10px 30px rgba(0,0,0,.45);padding:14px 22px 18px;min-height:0;max-height:52vh;overflow:auto}
-#editor .eh{display:flex;align-items:center;gap:14px;margin-bottom:14px}
-#editor .eh .sw{width:14px;height:42px;border-radius:5px;background:var(--c)}
-#editor .eh h2{margin:0;font:700 22px 'Space Grotesk','Bahnschrift',sans-serif;letter-spacing:.04em}
-#editor .eh .sub{color:var(--mut);font-size:12.5px}
+#editor{grid-column:2;border-top:1px solid #000;background:linear-gradient(#1b1d22,#141519);box-shadow:0 -10px 30px rgba(0,0,0,.45);min-height:0;max-height:46vh;display:flex;flex-direction:column;position:relative}
+#editor.sized{max-height:none}
+#egrip{flex:none;height:12px;cursor:ns-resize;display:grid;place-items:center;margin-bottom:-4px}
+#egrip i{width:46px;height:4px;border-radius:2px;background:#3a3e46}
+#egrip:hover i,#egrip.drag i{background:var(--amber)}
+#ebody{flex:1;min-height:0;overflow:auto;padding:2px 20px 12px}
+#editor .eh{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+#editor .eh .sw{width:12px;height:34px;border-radius:4px;background:var(--c)}
+#editor .eh h2{margin:0;font:700 18px 'Space Grotesk','Bahnschrift',sans-serif;letter-spacing:.04em}
+#editor .eh .sub{color:var(--mut);font-size:12px}
 #editor .eh .sp{flex:1}
-.pwr{width:44px;height:44px;border-radius:50%;border:1px solid #000;background:radial-gradient(circle at 40% 35%,#3a3d44,#16171a 70%);display:grid;place-items:center;box-shadow:0 3px 6px rgba(0,0,0,.5)}
-.pwr svg{width:20px;height:20px;stroke:#666;fill:none;stroke-width:2.2;stroke-linecap:round}
+.pwr{width:38px;height:38px;border-radius:50%;border:1px solid #000;background:radial-gradient(circle at 40% 35%,#3a3d44,#16171a 70%);display:grid;place-items:center;box-shadow:0 3px 6px rgba(0,0,0,.5)}
+.pwr svg{width:18px;height:18px;stroke:#666;fill:none;stroke-width:2.2;stroke-linecap:round}
 .pwr.on svg{stroke:var(--c);filter:drop-shadow(0 0 6px var(--c))}
-.mdlrow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
-.chip{padding:6px 11px;border-radius:8px;border:1px solid var(--line2);background:#1c1f24;color:#c6cad2;font-size:12.5px}
+.mdlrow{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.chip{padding:5px 10px;border-radius:7px;border:1px solid var(--line2);background:#1c1f24;color:#c6cad2;font-size:12px}
 .chip:hover{border-color:#4b515d}
 .chip.on{background:color-mix(in srgb,var(--c) 22%,#16181c);border-color:var(--c);color:#fff;box-shadow:0 0 12px color-mix(in srgb,var(--c) 35%,transparent)}
 .chip.star::after{content:' ★';color:var(--amber)}
-.knobs{display:flex;flex-wrap:wrap;gap:18px 22px;align-items:flex-start}
-.kw{display:flex;flex-direction:column;align-items:center;gap:6px;width:92px}
-.kw .kl{font:600 11px 'Space Grotesk',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);text-align:center;height:26px;display:flex;align-items:flex-end}
-.kw .kv{min-width:78px;text-align:center;padding:3px 6px;font-size:12.5px;border-radius:6px}
-.knob{width:72px;height:72px;cursor:ns-resize;touch-action:none}
+.knobs{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start}
+.kw{display:flex;flex-direction:column;align-items:center;gap:4px;width:78px}
+.kw .kl{font:600 10.5px 'Space Grotesk',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);text-align:center;height:24px;display:flex;align-items:flex-end}
+.kw .kv{min-width:68px;text-align:center;padding:2px 5px;font-size:12px;border-radius:6px}
+.knob{width:60px;height:60px;cursor:ns-resize;touch-action:none}
 .knob:focus{outline:none}
-.sel3{display:flex;flex-direction:column;gap:6px;min-width:160px}
-.sel3 .kl{font:600 11px 'Space Grotesk',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.sel3{display:flex;flex-direction:column;gap:5px;min-width:150px}
+.sel3 .kl{font:600 10.5px 'Space Grotesk',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .segs{display:flex;flex-wrap:wrap;gap:4px;max-width:420px}
-.segs button{padding:6px 10px;border-radius:7px;border:1px solid var(--line2);background:#1a1d22;color:#b9bec7;font-size:12px}
+.segs button{padding:5px 9px;border-radius:7px;border:1px solid var(--line2);background:#1a1d22;color:#b9bec7;font-size:12px}
 .segs button.on{background:color-mix(in srgb,var(--c) 25%,#15171b);border-color:var(--c);color:#fff}
-.emp{color:var(--mut);padding:18px 0}
-.erow{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.emp{color:var(--mut);padding:12px 0}
+.erow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 
 /* ---------- vista app e finestre ---------- */
 #appview{position:fixed;inset:40px 0 0 0;background:rgba(5,6,8,.72);backdrop-filter:blur(6px);display:flex;justify-content:center;z-index:30}

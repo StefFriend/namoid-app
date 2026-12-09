@@ -24,6 +24,8 @@ function applyZoom(z) {
   z = Math.round(Math.max(0.5, Math.min(1.5, z)) * 100) / 100;
   win.webContents.setZoomFactor(z);
   try { win.setTitleBarOverlay({ color: '#0e0f12', symbolColor: '#c9ccd3', height: Math.round(40 * z) }); } catch (e) {}
+  // i tasti della finestra (−, □, ×) non si rimpiccioliscono con lo zoom: la barra lascia loro lo stesso spazio reale
+  win.webContents.executeJavaScript(`document.documentElement.style.setProperty('--wcr', '${Math.ceil(160 / z)}px')`).catch(() => {});
   return z;
 }
 
@@ -64,17 +66,21 @@ function createWindow() {
     }, 5000);
   }
   win.webContents.on('did-finish-load', () => applyZoom(zoom));
+  const zoomStep = d => {                              // d = +1 / -1, oppure 0 = adatta allo schermo
+    zoom = applyZoom(d ? zoom + 0.05 * d : fitZoom(screen.getDisplayMatching(win.getBounds()).workAreaSize));
+    const c = loadCfg(); if (d) c.zoom = zoom; else delete c.zoom; saveCfg(c);
+    win.webContents.executeJavaScript(`window.studioZoom && window.studioZoom(${zoom})`).catch(() => {});
+  };
+  ipcMain.removeAllListeners('zoom-step');
+  ipcMain.on('zoom-step', (e, d) => zoomStep(d > 0 ? 1 : d < 0 ? -1 : 0));
   win.webContents.on('before-input-event', (e, inp) => {
     if (inp.type !== 'keyDown' || !inp.control || inp.alt) return;
-    let nz = null;
-    if (inp.key === '-' || inp.code === 'NumpadSubtract') nz = zoom - 0.05;
-    else if (inp.key === '+' || inp.key === '=' || inp.code === 'NumpadAdd') nz = zoom + 0.05;
-    else if (inp.key === '0' || inp.code === 'Numpad0') nz = fitZoom(screen.getDisplayMatching(win.getBounds()).workAreaSize);
-    if (nz === null) return;
-    e.preventDefault();
-    zoom = applyZoom(nz);
-    const c = loadCfg(); if (inp.key === '0' || inp.code === 'Numpad0') delete c.zoom; else c.zoom = zoom; saveCfg(c);
-    win.webContents.executeJavaScript(`window.studioZoom && window.studioZoom(${zoom})`).catch(() => {});
+    let d = null;
+    if (inp.key === '-' || inp.code === 'NumpadSubtract') d = -1;
+    else if (inp.key === '+' || inp.key === '=' || inp.code === 'NumpadAdd') d = 1;
+    else if (inp.key === '0' || inp.code === 'Numpad0') d = 0;
+    if (d === null) return;
+    e.preventDefault(); zoomStep(d);
   });
   win.once('ready-to-show', () => win.show());
 }

@@ -22,3 +22,16 @@
     t3kLogout() {}, t3kDownload() {}
   };
 })();
+
+/* Ctrl + rotellina = zoom dell'intera finestra */
+(() => { let acc = 0, t = 0;
+  window.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); e.stopPropagation();
+    const now = Date.now(); if (now - t > 400) acc = 0; t = now;
+    acc += e.deltaY; if (Math.abs(acc) < 40) return;
+    const h = window.studioHost || (window.parent && window.parent.studioHost);
+    if (h && h.zoomStep) h.zoomStep(acc < 0 ? 1 : -1);
+    acc = 0;
+  }, { capture: true, passive: false });
+})();

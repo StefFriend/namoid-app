@@ -8,5 +8,6 @@ contextBridge.exposeInMainWorld('studioHost', {
   onPickPort: cb => ipcRenderer.on('pick-port', (e, list) => cb(list)),
   portPicked: id => ipcRenderer.send('port-picked', id),
   openExternal: url => ipcRenderer.invoke('open-external', url),
-  version: () => ipcRenderer.invoke('app-version')
+  version: () => ipcRenderer.invoke('app-version'),
+  zoomStep: d => ipcRenderer.send('zoom-step', d)
 });

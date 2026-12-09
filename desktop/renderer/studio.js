@@ -156,7 +156,19 @@ function renderBoard(s, on) {
   const ap = $('#addp'); if (ap) ap.onclick = () => openApp(m => m.openAdd && m.openAdd());
   requestAnimationFrame(drawCables);
 }
+function fitBoard() {                                 // la pedaliera si rimpicciolisce per stare nello spazio libero (mai ingrandita)
+  const L = $('#lanes'), B = $('#board'), tb = B.querySelector('.toolbar');
+  if (!L.firstChild) { B.style.overflow = ''; return; }
+  L.style.zoom = 1;
+  const w = Math.max(...[...L.querySelectorAll('.lane')].map(l => { let r = 0; for (const c of l.children) if (!c.classList.contains('lab')) r = Math.max(r, c.offsetLeft + c.offsetWidth); return r; }), 1) + 8;
+  const h = L.scrollHeight;
+  const aw = B.clientWidth - 56, ah = B.clientHeight - (tb ? tb.offsetHeight + 18 : 0) - 52;
+  const z = Math.max(0.5, Math.min(1, aw / w, ah / h));
+  L.style.zoom = z < 0.995 ? z.toFixed(3) : 1;
+  B.style.overflow = z > 0.5 ? 'hidden' : '';          // entra tutto: niente barre di scorrimento
+}
 function drawCables() {
+  fitBoard();
   const svg = $('#cables'), board = $('#board'), br = board.getBoundingClientRect();
   svg.setAttribute('width', board.scrollWidth); svg.setAttribute('height', board.scrollHeight);
   let d = '';
@@ -173,6 +185,21 @@ function drawCables() {
   svg.innerHTML = '<path d="' + d + '" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" opacity=".6"/><path d="' + d + '" fill="none" stroke="#2c2f36" stroke-width="4.5" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.2" stroke-linecap="round" transform="translate(0,-1)"/>';
 }
 window.addEventListener('resize', () => requestAnimationFrame(drawCables));
+try { let rt = 0; new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(drawCables); }).observe($('#board')); } catch (e) {}
+/* maniglia per ridimensionare l'editor (altezza ricordata; doppio clic = automatica) */
+(() => {
+  const E = $('#editor'), G = $('#egrip');
+  const setH = v => { if (v) { E.classList.add('sized'); E.style.height = v + 'px'; } else { E.classList.remove('sized'); E.style.height = ''; } };
+  try { setH(+localStorage.getItem('nsEdH') || 0); } catch (e) {}
+  G.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); G.setPointerCapture(ev.pointerId); G.classList.add('drag');
+    const y0 = ev.clientY, h0 = E.getBoundingClientRect().height;
+    const mv = e => setH(Math.round(Math.max(90, Math.min(window.innerHeight - 230, h0 + (y0 - e.clientY)))));
+    const up = () => { G.removeEventListener('pointermove', mv); G.removeEventListener('pointerup', up); G.classList.remove('drag'); try { localStorage.setItem('nsEdH', parseInt(E.style.height) || 0); } catch (e) {} };
+    G.addEventListener('pointermove', mv); G.addEventListener('pointerup', up);
+  });
+  G.addEventListener('dblclick', () => { setH(0); try { localStorage.removeItem('nsEdH'); } catch (e) {} });
+})();
 
 /* ---------------- editor del blocco ---------------- */
 function knobSVG(p, col) {
@@ -240,7 +267,7 @@ function renderEditor(s, on) {
   h += '<div class="erow">' + (b !== 'amp' ? '<button class="btn" id="erm">Remove from the chain</button>' : '') + '<button class="btn" id="emore">More in App view (expression pedal, routing, switches)</button></div>';
   if (h === lastEd) return;
   lastEd = h;
-  E.innerHTML = h;
+  $('#ebody').innerHTML = h;
   const wasHid = E.classList.contains('hid');
   E.classList.remove('hid');
   if (wasHid) requestAnimationFrame(drawCables);
@@ -438,3 +465,16 @@ async function flashFirmware() {
 }
 setInterval(() => { if (L.state === 'on' && M && M.__ns) render(); }, 1000);
 if (frame.contentWindow && frame.contentWindow.__nf) boot();
+
+/* Ctrl + rotellina = zoom dell'intera finestra */
+(() => { let acc = 0, t = 0;
+  window.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); e.stopPropagation();
+    const now = Date.now(); if (now - t > 400) acc = 0; t = now;
+    acc += e.deltaY; if (Math.abs(acc) < 40) return;
+    const h = window.studioHost || (window.parent && window.parent.studioHost);
+    if (h && h.zoomStep) h.zoomStep(acc < 0 ? 1 : -1);
+    acc = 0;
+  }, { capture: true, passive: false });
+})();
