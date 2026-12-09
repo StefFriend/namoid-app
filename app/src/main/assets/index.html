@@ -712,6 +712,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
     </div>
     <div class="card">
       <div class="optr"><div class="tx"><b>Pedal display</b><span>Big: preset and snapshot names. Detailed: the menu</span></div><div class="seg" id="sdisp" style="width:180px"></div></div>
+      <div class="optr" id="sdarkr"><div class="tx"><b>Display &amp; LED</b><span>Off: the screen and the LED stay dark (on stage, recording). Kept after a restart.</span></div><div class="seg" id="sdark" style="width:180px"></div></div>
     </div>
     <div class="card rows">
       <button class="rw" id="rfs" style="--c:var(--drv)"><span class="ri"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16M6 20l1.6-8.5h8.8L18 20M9 11.5V9a3 3 0 0 1 6 0v2.5"/></svg></span><span class="a">Footswitches</span><span class="b" id="rfsv">–</span><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -1884,9 +1885,10 @@ function renderEditor(){
     const chipsOf = (ix) => ix.map(i => '<button class="chip' + (Math.round(mp.v) === i ? ' on' : '') + '" data-k="' + mp.k + '" data-v="' + i + '">' + esc(mp.n[i]) + '</button>').join('');
     if (mp && (b === 'acou' || b === 'acou2') && mp.n.length > PK_AC){
       /* Pickup sim: prima le acustiche (piezo), poi i pickup elettrici */
-      const all = mp.n.map((_, i) => i);
-      h += '<div class="segw"><span>Electric pickups</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(all.slice(PK_AC)) + '</div></div>' +
-           '<div class="segw"><span>Acoustic, through its piezo</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(all.slice(0, PK_AC)) + '</div></div>';
+      const all = mp.n.map((_, i) => i), isB = i => mp.n[i] === 'Bass' || mp.n[i] === 'Acoustic Bass', bs = all.filter(isB);
+      h += '<div class="segw"><span>Electric pickups</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(all.slice(PK_AC).filter(i => !isB(i))) + '</div></div>' +
+           '<div class="segw"><span>Acoustic, through its piezo</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(all.slice(0, PK_AC)) + '</div></div>' +
+           (bs.length ? '<div class="segw"><span>Bass (pick the type with the Bass control; set Source to your bass pickup)</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(bs) + '</div></div>' : '');
     } else if (mp && (isStu(b) || STU_FAM.includes(famKey(b))) && PK['stu.model'] && PK['stu.model'].n) {
       /* v3.28: modelli del blocco + algoritmi Studio della stessa famiglia (*: qualita' superiore, piu' DSP) */
       const f = famKey(b), nb = isStu(b) ? f : b, np = PK[nb + '.model'], sp = PK['stu.model'], cur = Math.round(mp.v);
@@ -1917,9 +1919,11 @@ function renderEditor(){
     if (!kn.length && !mp && b === 'gate') h += '<span class="note">No settings.</span>';
     const isAcAmp = (b === 'camp' || b === 'camp2') && mp && mp.n[Math.round(mp.v)] === 'Acoustic';
     if (isAcAmp) h += '<span class="note">Acoustic: a clean, full-range amp for acoustic guitar that also suits a clean electric. Mode: Acoustic = wide twin-cone speaker with air on top; Electric = the top closes like a guitar speaker, for jazz-style cleans. Gain 5 is unity and stays clean; above it the preamp rounds off the loudest peaks. Mid Freq moves the Middle band from 300 Hz to 3 kHz. Color: scooped mids with extra presence. Notch: anti-feedback filter from 80 to 400 Hz (0 = off). The speaker is built in: leave the Cab block off.</span>';
-    if (!isAcAmp && (b === 'camp' || b === 'camp2') && PK[b + '.stk'] && Math.round(PK[b + '.stk'].v) === 2) h += '<span class="note">With the Vox stack, Middle does nothing (as on a real AC30).</span>';
+    const isBassAmp = (b === 'camp' || b === 'camp2') && mp && mp.n[Math.round(mp.v)] === 'Bass Amp';
+    if (isBassAmp) h += '<span class="note">Bass Amp: Voice is the amp (tube flip-top, big tube head, tweed, solid state, class D); Stack picks the tone circuit on its own, so you can mix them. Mid Freq works with the Baxandall and Tube 300W stacks. Blend mixes the clean signal back in to keep the low end. Cab: the speaker is built in (DI = none): leave the Cab block off.</span>';
+    if (!isAcAmp && !isBassAmp && (b === 'camp' || b === 'camp2') && PK[b + '.stk'] && Math.round(PK[b + '.stk'].v) === 2) h += '<span class="note">With the Vox stack, Middle does nothing (as on a real AC30).</span>';
     if ((b === 'filt') && mp && mp.n[Math.round(mp.v)] === 'Slack') h += '<span class="note">Slack: each note starts slightly sharp and settles, like a looser string (up to 40 cents, more when you pick harder). Glide: how long it takes to settle. Soft: a gentler attack. Body: more fundamental, less sparkle. Sens: how hard a pick counts as a full one. Put it first in the chain, before drives and amp. Adds 1-4 ms of delay.</span>';
-    if (!isAcAmp && (b === 'camp' || b === 'camp2')) h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
+    if (!isAcAmp && !isBassAmp && (b === 'camp' || b === 'camp2')) h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
     h += '<span class="note">Drag a knob up or down. Long-press to type a value.</span>';
   }
   if (edTab === 'route') h += routeHTML(b);
@@ -2623,6 +2627,8 @@ function renderSetup(){
   }
   segFor('#slat', 'io.lat', ['Normal', 'Safe (+1 block)']);
   segFor('#sdisp', 'ui.disp', ['Big', 'Detailed']);
+  segFor('#sdark', 'ui.dark', ['On', 'Off']);
+  $('#sdarkr').classList.toggle('hid', !PK['ui.dark']);
   $('#sdisp').closest('.card').classList.toggle('hid', !PK['ui.disp']);
   const OQ = [['oeq.lo', 'Low', '100 Hz'], ['oeq.mid', 'Mid', '500 Hz'], ['oeq.mf', 'Hi-mid', '2.5 kHz'], ['oeq.hi', 'High', '6 kHz']];
   $('#soeq').closest('.card').classList.toggle('hid', !PK['oeq.lo']);
