@@ -8,6 +8,8 @@ h = h.replace(/<head>/i, '<head>\n<script src="bridge.js"></script>');
 h = h.replace(/<\/body>/i, '<script src="expose.js"></script>\n</body>');
 h = h.replace("st === 2 ? 'Bluetooth'", "st === 2 ? (window.NAMOID_USB ? 'USB' : 'Bluetooth')");
 fs.writeFileSync(path.join(__dirname, 'renderer', 'mobile.html'), h);
+/* pedali disegnati: lo stesso file dell'app, per App view e per la pedaliera dello Studio */
+fs.copyFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'pedalskin.js'), path.join(__dirname, 'renderer', 'pedalskin.js'));
 fs.mkdirSync(path.join(__dirname, 'renderer', 'vendor'), { recursive: true });
 fs.copyFileSync(path.join(__dirname, 'node_modules', 'esptool-js', 'bundle.js'), path.join(__dirname, 'renderer', 'vendor', 'esptool.js'));
 console.log('renderer ready');

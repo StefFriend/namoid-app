@@ -180,7 +180,8 @@
       if (path === '/api/state') { const st = JSON.parse(this.fx['/api/state']); if (st.v && st.v.length === this.par.params.length) { st.v = this.par.params.map(x => x.v); st.np = st.v.length; } return { status: 200, text: JSON.stringify(st) }; }
       if (path === '/api/order') { const o = (qs.get('o') || '').split(',').filter(Boolean); const rest = this.par.order.filter(x => !o.includes(x)); const out = []; o.forEach(x => { out.push(x); if (x === 'amp' && rest.includes('amp2')) out.push('amp2'); }); this.par.order = out.concat(rest.filter(x => x !== 'amp2' || !out.includes('amp2'))); return { status: 200, text: '{"ok":1}' }; }
       if (path === '/api/pexport') { const i = +qs.get('s'), PS = JSON.parse(this.fx['/api/presets'] || '{}').slots || []; return { status: 200, text: JSON.stringify({ name: PS[i] ? PS[i].name : 'Preset', d: btoa('demo preset ' + i) }) }; }
-      if (path === '/api/pload' || path === '/api/tuner') return { status: 200, text: path === '/api/tuner' ? '{"on":1,"ok":1,"name":"A","oct":2,"c":3.2,"hz":110.2,"ref":440,"lvl":-20}' : '{"ok":1}' };
+      if (path === '/api/tuner') { if (qs.has('on')) this.tun = +qs.get('on'); return { status: 200, text: JSON.stringify({ on: this.tun ? 1 : 0, ok: 1, name: 'A', oct: 2, c: 3.2, hz: 110.2, ref: 440, lvl: -20 }) }; }
+      if (path === '/api/pload') return { status: 200, text: '{"ok":1}' };
       const t = this.fx[path];
       return { status: 200, text: t || '{}' };
     }

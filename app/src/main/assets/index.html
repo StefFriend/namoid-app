@@ -439,6 +439,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .hzt .hzsw{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);font-size:9px;padding:1px 5px;border-radius:6px;background:var(--s3);color:var(--mut);border:1px solid var(--line);white-space:nowrap}
 .hzt.sel{outline:2px solid var(--fg);outline-offset:3px}
 .hzt.amp{width:72px}
+.hzt.skin{width:auto;height:auto;min-width:40px;padding:0;border:none;background:none;gap:3px;justify-content:flex-end}
+.hzt.skin svg{width:auto;height:auto;color:inherit;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.hzt.skin span{font-size:9px}
+.hzt.skin.off svg{filter:grayscale(.8) brightness(.55)}
+.hzt.skin.sel{outline:2px solid var(--fg);outline-offset:3px;border-radius:8px}
+.hzt.skin .hzsw{bottom:-14px}
 .hzt.ghost2{border:1.5px dashed var(--dash);background:transparent;color:var(--faint);font-weight:600;letter-spacing:0;text-align:center;line-height:1.2;padding:0 4px}
 .hzt.ghost2 svg{color:var(--faint)}
 .hzl{height:2px;width:10px;flex:none;background:var(--dash)}
@@ -595,6 +601,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 .addcat button svg{width:20px;height:20px;color:var(--c)}
 .addcat button .n{font-size:10.5px;color:var(--mut);font-weight:500}
 </style>
+<script src="pedalskin.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="kcap" cx="38%" cy="30%" r="75%"><stop offset="0" style="stop-color:var(--kc1,#4A515D)"/><stop offset=".55" style="stop-color:var(--kc2,#262B33)"/><stop offset="1" style="stop-color:var(--kc3,#14171C)"/></radialGradient></defs></svg>
@@ -1432,8 +1439,18 @@ function chainTail(){
    Tieni premuto e trascina per spostarlo, anche nell'altro percorso. Il "+" fra i blocchi aggiunge li'. */
 let hzSel = null, hzScroll = 0;
 const panLbl = v => { const r = Math.round(v); return Math.abs(r) < 5 ? 'C' : (r < 0 ? 'L ' : 'R ') + Math.abs(r); };
+/* pedale disegnato del modello attivo (pedalskin.js); gli ampli restano con l'icona */
+function skinSvg(b, opt){
+  if (!window.PedalSkin || /^(amp|amp2|camp|camp2)$/.test(b)) return '';
+  const mp = modelP(b), nm = mp && mp.n ? mp.n[Math.round(mp.v)] : (BLK[b] ? BLK[b].name : b);
+  const kv = bparams(b).filter(p => p.t === 'knob' && !p.n && !/\.(slot|cap)$/.test(p.k)).slice(0, 6).map(p => (p.v - p.min) / ((p.max - p.min) || 1));
+  try { return PedalSkin.svg(b.replace(/2$/, ''), nm, Object.assign({ knobs: kv, on: isOn(b) }, opt || {})); } catch (e) { return ''; }
+}
 function hzTile(b, extra){
   const on = isOn(b), sw = fsOf(b);
+  const sk = extra ? '' : skinSvg(b, { mini: true, scale: 0.36 });
+  if (sk) return '<div class="hzt skin' + (on ? '' : ' off') + (b === hzSel ? ' sel' : '') + '" style="--c:' + cvar(b) + '" data-ed="' + b + '" role="button" tabindex="0" aria-label="' + esc(BLK[b].name) + (on ? '' : ' (bypassed)') + '">' +
+    sk + '<span>' + esc(BLK[b].ab) + '</span>' + (sw.length ? '<span class="hzsw">' + sw.join('') + '</span>' : '') + '</div>';
   return '<div class="hzt' + (on ? '' : ' off') + (b === hzSel ? ' sel' : '') + (extra || '') + '" style="--c:' + cvar(b) + '" data-ed="' + b + '" role="button" tabindex="0" aria-label="' + esc(BLK[b].name) + (on ? '' : ' (bypassed)') + '">' +
     '<i class="dot"></i>' + svg(BLK[b].i) + '<span>' + esc(BLK[b].ab) + '</span>' + (sw.length ? '<span class="hzsw">' + sw.join('') + '</span>' : '') + '</div>';
 }

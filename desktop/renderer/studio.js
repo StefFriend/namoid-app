@@ -123,6 +123,15 @@ function pedalHTML(b, s) {
   const star = F.isStu && F.isStu(b) ? '<span class="stu">★</span>' : '';
   const amp = /^(amp|amp2|camp|camp2)$/.test(b);
   const lane = '';
+  if (!amp && window.PedalSkin) {                               /* pedale disegnato del modello attivo */
+    let nm = B.name, kv = [];
+    try { const mp = F.modelP(b); if (mp && mp.n) nm = mp.n[Math.round(mp.v)]; } catch (e) {}
+    try { kv = F.bparams(b).filter(p => p.t === 'knob' && !p.n && !/\.(slot|cap)$/.test(p.k)).slice(0, 6).map(p => (p.v - p.min) / ((p.max - p.min) || 1)); } catch (e) {}
+    let sk = '';
+    try { sk = PedalSkin.svg(b.replace(/2$/, ''), nm, { knobs: kv, on, scale: 1.1 }); } catch (e) {}
+    if (sk) return '<div class="ped skin' + (on ? '' : ' off') + (sel === b ? ' sel' : '') + '" style="--c:' + colOf(b) + '" data-b="' + b + '" title="' + esc(B.name + ' · ' + nm) + '">' + sk + star +
+      '<span class="blab">' + esc(B.name) + '</span><button class="fsw" data-f="' + b + '" title="On / off"></button></div>';
+  }
   if (amp) return '<div class="ped amp' + (on || b === 'amp' ? '' : ' off') + (sel === b ? ' sel' : '') + '" style="--c:' + colOf(b) + '" data-b="' + b + '"><div class="face"></div><div class="plate">' + mk + '</div>' +
     '<div class="name">' + esc(B.name) + esc(lane) + '</div><div class="mdl lcd">' + esc(sub) + '</div><div class="grille"></div>' + (b === 'amp' ? '' : '<button class="fsw" data-f="' + b + '" title="On / off"></button>') + '</div>';
   return '<div class="ped' + (on ? '' : ' off') + (sel === b ? ' sel' : '') + '" style="--c:' + colOf(b) + '" data-b="' + b + '"><div class="face"></div>' + star + '<div class="kn">' + mk + '</div><i class="lede"></i>' +

@@ -8,3 +8,4 @@ desktop/node_modules/
 desktop/dist/
 desktop/renderer/mobile.html
 desktop/renderer/vendor/
+desktop/renderer/pedalskin.js

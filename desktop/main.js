@@ -60,7 +60,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.loadURL('app://namoid/index.html' + (process.env.NAMOID_DEMO ? '?demo' : ''));
   if (process.env.NAMOID_SHOT) {                      // prove: fotografia della finestra e uscita
-    win.webContents.on('console-message', (e, lvl, msg) => console.log('[r]', msg));
+    win.webContents.on('console-message', (e, lvl, msg, line, src) => console.log('[r]', msg, src ? '@' + String(src).split('/').pop() + ':' + line : ''));
     setTimeout(async () => {
       if (process.env.NAMOID_JS) await win.webContents.executeJavaScript(process.env.NAMOID_JS).catch(e => console.log('js err', e));
       setTimeout(async () => { const img = await win.webContents.capturePage(); fs.writeFileSync(process.env.NAMOID_SHOT, img.toPNG()); app.quit(); }, 1800);
