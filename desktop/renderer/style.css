@@ -288,3 +288,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ped.skin.off svg{filter:grayscale(.8) brightness(.55) drop-shadow(0 8px 10px rgba(0,0,0,.5))}
 .ped.skin.off{filter:none}
 .ped.skin.sel{outline:2px solid #fff;outline-offset:5px}
+
+/* v1.2: processore previsto per modello */
+.chip .cst{font-style:normal;font-size:10px;font-weight:600;opacity:.55;margin-left:5px;font-variant-numeric:tabular-nums}
+.chip .cst.hot{color:#F5B841;opacity:1}.chip .cst.over{color:#FF5A5F;opacity:1}
+
+/* v1.2: manopole del pedale girabili */
+.ped.skin .pkn{cursor:ns-resize}
+.ped.skin .pkn:hover{filter:brightness(1.18) drop-shadow(0 0 3px rgba(255,255,255,.35))}
+#ktip{position:fixed;z-index:999;pointer-events:none;padding:4px 8px;border-radius:7px;background:rgba(12,13,16,.92);border:1px solid rgba(255,255,255,.14);color:#fff;font:600 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre}

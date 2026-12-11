@@ -208,6 +208,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .segw{display:flex;flex-direction:column;gap:8px}
 .segw>span{font-size:13px;font-weight:600}
 .models{display:flex;flex-wrap:wrap;gap:6px}
+.abrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:-6px 0 12px;flex-shrink:0}
+.abrow .hbtn{touch-action:none;user-select:none;-webkit-user-select:none}
+.abrow #ehold.on{background:var(--warn);color:#000;border-color:var(--warn)}
+.edped{flex-shrink:0;display:flex;justify-content:center;align-items:center;position:static;width:100%;height:auto;min-height:0;margin:4px 0 14px;padding:0;border:none;background:none;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.edped svg{filter:drop-shadow(0 10px 14px rgba(0,0,0,.5));transition:transform .12s}
+.edped:active svg{transform:translateY(2px) scale(.985)}
+.edped.off svg{filter:grayscale(.8) brightness(.55) drop-shadow(0 8px 10px rgba(0,0,0,.45))}
+.cst{font-style:normal;font-size:10.5px;font-weight:600;opacity:.6;margin-left:6px;font-variant-numeric:tabular-nums}
+.cst.hot{color:var(--warn,#E8A33D);opacity:1}.cst.over{color:var(--bad,#E5484D);opacity:1}
 .chip{height:36px;min-height:36px;padding:0 12px;border-radius:10px;font-size:13px;background:var(--s2);color:var(--fg)}
 .chip.on{background:var(--c,var(--fg));border-color:var(--c,var(--fg));color:var(--onacc);font-weight:700}
 .knobs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 4px}
@@ -696,6 +705,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <div class="segw"><span>Block size</span><div class="seg" id="sblk"></div></div>
       <div class="segw"><span>Safety margin</span><div class="seg" id="slat"></div></div>
       <div class="optr"><div class="tx"><b>Steady power draw</b><span>Keeps the load constant: less tone in the input</span></div><button class="sw" id="scl" aria-label="Steady power draw"></button></div>
+      <div class="optr hid" id="rlvm"><div class="tx"><b>Level match</b><span>Switching model in a block keeps a similar volume (the models that were much louder or quieter are corrected)</span></div><button class="sw" id="slvm" aria-label="Level match"></button></div>
       <div class="optr" id="rnotch"><div class="tx"><b>6 kHz filter</b><span>Removes a faint 6 kHz whistle from the input</span></div><button class="sw" id="snotch" aria-label="6 kHz filter"></button></div>
       <div class="optr" id="rhum"><div class="tx"><b>Noiseless single coil</b><span>Removes mains hum and buzz (50/60 Hz and harmonics) like hum-cancelling pickups; the notes stay untouched</span></div><button class="sw" id="shum" aria-label="Noiseless single coil"></button></div>
       <div class="segw" id="rmains"><span>Mains</span><div class="seg"><button data-mains="0">50 Hz</button><button data-mains="1">60 Hz</button></div></div>
@@ -1726,6 +1736,34 @@ async function dropOn(b, t, fromSpare){
   } catch(e) { toast('Not moved: check the connection'); reload(); }
 }
 
+/* v3.37: A/B tra gli ultimi due modelli di ogni blocco */
+const PREVM = {};
+function noteModel(b, from, to){ if (from !== to) PREVM[b] = from; }
+function abSwap(b){
+  const p = PK[b + '.model'], pm = PREVM[b]; if (!p || pm == null) return;
+  const cur = Math.round(p.v); PREVM[b] = cur; setv(b + '.model', pm);
+  toast((p.n && p.n[pm] ? p.n[pm] : 'Model ' + (pm + 1)) + (p.n && p.n[cur] ? '  (A/B with ' + p.n[cur] + ')' : ''));
+  renderEditor();
+}
+/* v3.37: carico del processore previsto per ogni modello (firmware v55t: /api/cost). Sui firmware vecchi non compare */
+const COST = {};
+async function costOf(b){
+  const c = COST[b]; if (c && Date.now() - c.t < 1500) return c.d;
+  try { const d = await getj('/api/cost?b=' + b); if (!d || !Array.isArray(d.m)) return null; COST[b] = { t: Date.now(), d }; return d; } catch(e) { return null; }
+}
+const costCls = (v, cap) => v > cap ? 'over' : v > cap - 10 ? 'hot' : '';
+async function paintCosts(root, b){
+  const d = await costOf(b); if (!d || !root.isConnected || edB !== b) return;
+  root.querySelectorAll('[data-k="' + b + '.model"][data-v], [data-mx="n"][data-v]').forEach(e => {
+    const v = d.m[+e.dataset.v]; if (v == null) return;
+    let i = e.querySelector('.cst'); if (!i) { i = document.createElement('i'); e.appendChild(i); }
+    i.className = 'cst ' + costCls(v, d.cap); i.textContent = v + '%';
+    i.title = v > d.cap ? 'Over the processor limit: the pedal would lower the quality of other blocks, or refuse' : 'Processor with this model';
+  });
+  const mo = root.querySelector('.models');
+  if (mo && !root.querySelector('.cstn')) mo.insertAdjacentHTML('afterend', '<span class="note cstn">% = processor with that model (now ' + d.now + '%, limit ' + d.cap + '%).</span>');
+}
+
 /* ===================== aggiunta di un blocco ===================== */
 let addCtx = null, abTap = { b: '', t: 0 };
 function openAdd(after, lane, before, pick, spare){
@@ -1794,7 +1832,7 @@ async function swapBlock(from, to, mi){
   } catch(e) { toast('Not changed: check the connection'); }
 }
 async function pickModel(b, kind, i){
-  if (kind === 'n' && !isStu(b)) { setv(b + '.model', i); return renderEditor(); }
+  if (kind === 'n' && !isStu(b)) { if (PK[b + '.model']) noteModel(b, Math.round(PK[b + '.model'].v), i); setv(b + '.model', i); return renderEditor(); }
   if (kind === 's' && isStu(b)) { setv(b + '.model', i); return renderEditor(); }
   if (kind === 's') { const sb = stuFree(); if (!sb) return toast('Two studio-quality (*) effects are already in use'); return swapBlock(b, sb, i); }
   const f = stuFam(b), nb = [f, f + '2'].find(x => hasBlk(x) && !inChain(x));
@@ -1844,6 +1882,11 @@ function renderAdd(){
     abTap = { b, t }; renderAdd();
   });
   $('#adogo').onclick = doAdd;
+  if (selB && !isStu(selB)) costOf(selB).then(d => {
+    const pm = PK[selB + '.model'], row = $('#ain').querySelector('.row .sp'); if (!d || !row || addCtx.sel !== a.sel) return;
+    const v = d.m[pm ? Math.round(pm.v) : 0]; if (v == null) return;
+    row.innerHTML = 'Double-tap a block to add it right away. Processor now ' + d.now + '% → about <b class="cst ' + costCls(v, d.cap) + '">' + v + '%</b> with ' + esc(selName) + (v > d.cap ? ': over the limit, the pedal will lighten other blocks or leave it off.' : '.');
+  });
 }
 function closeAdd(){ $('#asheet').classList.add('hid'); }
 $('#asheet').onclick = ev => { if (ev.target.id === 'asheet') closeAdd(); };
@@ -1899,6 +1942,13 @@ function renderEditor(){
   if (tabs.length > 1) h += '<div class="tabs3" role="tablist">' + tabs.map(t => '<button role="tab" class="' + (t[0] === edTab ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
   if (edTab === 'sound'){
     const mp = modelP(b);
+    /* v3.37: il pedale del modello attivo; un tocco lo accende o lo spegne, come col piede */
+    const sk = skinSvg(b, { scale: 1 });
+    if (sk) h += '<button class="edped' + (isOn(b) ? '' : ' off') + '"' + (on ? ' data-tog' : '') + ' aria-label="' + (isOn(b) ? 'Turn off' : 'Turn on') + '">' + sk + '</button>';
+    /* v3.37: ascolto A/B: tieni premuto per sentire senza il blocco; A/B passa tra gli ultimi due modelli */
+    const pm = PREVM[b], hasAB = mp && mp.n && pm != null && pm !== Math.round(mp.v) && mp.n[pm];
+    if (on && b !== 'amp' && isOn(b)) h += '<div class="abrow"><button class="hbtn" id="ehold">Hold to hear without</button>' +
+      (hasAB ? '<button class="hbtn" id="eab" title="Switch between the last two models">A/B · ' + esc(mp.n[pm]) + '</button>' : '<span class="small mut">Pick another model, then A/B switches between the two</span>') + '</div>';
     const chipsOf = (ix) => ix.map(i => '<button class="chip' + (Math.round(mp.v) === i ? ' on' : '') + '" data-k="' + mp.k + '" data-v="' + i + '">' + esc(mp.n[i]) + '</button>').join('');
     if (mp && (b === 'acou' || b === 'acou2') && mp.n.length > PK_AC){
       /* Pickup sim: prima le acustiche (piezo), poi i pickup elettrici */
@@ -1989,11 +2039,22 @@ function renderEditor(){
   }
   if ((b !== 'amp' || useP('amp')) && !ddiOn()) h += '<button class="danger" data-rm>' + (b === 'amp2' ? 'Remove this amp' : b === 'amp' ? 'Remove the NAM amp from the chain' : 'Remove from the chain') + '</button>';
   E.innerHTML = h;
+  if (edTab === 'sound' && !isStu(b) && modelP(b)) paintCosts(E, b);
   E.querySelector('[data-x]').onclick = closeEditor;
   E.querySelectorAll('[data-t]').forEach(e => e.onclick = () => { edTab = e.dataset.t; renderEditor(); });
   E.querySelectorAll('.knob').forEach(el => { knobSet(el, PK[el.dataset.k]); bindKnob(el); });
   E.querySelectorAll('[data-tog]').forEach(e => e.onclick = () => { const p = onP(b); setv(p.k, p.v > 0.5 ? 0 : 1); renderEditor(); });
-  E.querySelectorAll('button[data-k]').forEach(e => e.onclick = () => { setv(e.dataset.k, +e.dataset.v); renderEditor(); });
+  E.querySelectorAll('button[data-k]').forEach(e => e.onclick = () => { if (e.dataset.k === b + '.model' && PK[e.dataset.k]) noteModel(b, Math.round(PK[e.dataset.k].v), +e.dataset.v); setv(e.dataset.k, +e.dataset.v); renderEditor(); });
+  const eh = E.querySelector('#ehold');
+  if (eh) {
+    let held = false;
+    const dn = ev => { ev.preventDefault(); if (held || !isOn(b)) return; held = true; eh.classList.add('on'); setv(b + '.on', 0); };
+    const upf = () => { if (!held) return; held = false; eh.classList.remove('on'); setv(b + '.on', 1); };
+    eh.addEventListener('pointerdown', dn); eh.addEventListener('pointerup', upf); eh.addEventListener('pointercancel', upf); eh.addEventListener('pointerleave', upf);
+    eh.oncontextmenu = ev => ev.preventDefault();
+  }
+  const eab = E.querySelector('#eab');
+  if (eab) eab.onclick = () => abSwap(b);
   E.querySelectorAll('button[data-mx]').forEach(e => e.onclick = () => pickModel(b, e.dataset.mx, +e.dataset.v));
   E.querySelectorAll('[data-cap]').forEach(e => e.onclick = () => { const k = e.closest('[data-ck]').dataset.ck; if (k === 'amp.cap') selectCap(+e.dataset.cap); else setv(k, +e.dataset.cap); renderEditor(); });
   E.querySelectorAll('[data-eng]').forEach(e => e.onclick = () => switchEngine(+e.dataset.eng));
@@ -2686,6 +2747,7 @@ function renderSetup(){
       $('#soeq').querySelectorAll('input[type=range][data-r]').forEach(r => { rangeFill(r); bindRange(r, r.dataset.r); });
   }
   const cl = PK['io.cl']; $('#scl').classList.toggle('on', !!(cl && cl.v > 0.5));
+  const lm = PK['io.lvm']; $('#rlvm').classList.toggle('hid', !lm); $('#slvm').classList.toggle('on', !!(lm && lm.v > 0.5));
   const nt = PK['io.notch']; $('#rnotch').classList.toggle('hid', !nt); $('#snotch').classList.toggle('on', !!(nt && nt.v > 0.5));
   const hm = PK['io.hum'], mn = PK['io.mains'];
   $('#rhum').classList.toggle('hid', !hm); $('#shum').classList.toggle('on', !!(hm && hm.v > 0.5));
@@ -2701,6 +2763,7 @@ $('#sgain').oninput = ev => { const p = PK['in.gain']; if (!p) return; dragging 
 $('#sgain').onchange = () => setTimeout(() => { if (dragging === 'in.gain') dragging = null; }, 350);
 $('#boeq').onclick = () => { ['oeq.lo', 'oeq.mid', 'oeq.mf', 'oeq.hi'].forEach(k => { if (PK[k] && PK[k].v) setv(k, 0); }); setTimeout(() => { $('#soeq')._h = null; renderSetup(); }, 80); };
 $('#scl').onclick = () => { const p = PK['io.cl']; if (p) setv('io.cl', p.v > 0.5 ? 0 : 1); };
+$('#slvm').onclick = () => { const p = PK['io.lvm']; if (p) setv('io.lvm', p.v > 0.5 ? 0 : 1); };
 $('#snotch').onclick = () => { const p = PK['io.notch']; if (p) setv('io.notch', p.v > 0.5 ? 0 : 1); };
 $('#shum').onclick = () => { const p = PK['io.hum']; if (p) setv('io.hum', p.v > 0.5 ? 0 : 1); };
 $('#rmains').querySelectorAll('[data-mains]').forEach(b => b.onclick = () => setv('io.mains', +b.dataset.mains));

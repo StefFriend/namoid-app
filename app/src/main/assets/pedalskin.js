@@ -336,7 +336,8 @@
       /* raggio: quanto ci sta nella riga piu' affollata (niente manopole sovrapposte) */
       const lay2 = k.lay || 'row', per = lay2 === 'grid' && nk >= 4 ? (nk > 4 ? 3 : 2) : lay2 === 'tri' && nk === 3 ? 2 : (nk > 4 ? Math.ceil(nk / 2) : nk);
       const r = Math.min(nk > 4 ? 9 : (W >= 150 ? 13 : 11.5), (W * 0.86) / per * 0.36);
-      pos.forEach(([x, y], i) => { o += knob(k, x, y, r, kv[i], i); });
+      /* data-ki: manopola vera (indice del parametro), girabile nello Studio */
+      pos.forEach(([x, y], i) => { o += i < kv.length ? `<g class="pkn" data-ki="${i}">${knob(k, x, y, r, kv[i], i)}<circle cx="${x}" cy="${y}" r="${(r + 3).toFixed(1)}" fill="#000" fill-opacity="0"/></g>` : knob(k, x, y, r, kv[i], i); });
     }
     /* nome */
     const label = opt.label != null ? opt.label : model;

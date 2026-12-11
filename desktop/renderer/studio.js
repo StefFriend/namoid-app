@@ -7,6 +7,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const L = window.NamoidLink, H = window.studioHost || {};
 const frame = $('#mframe');
 let M = null, ns = () => ({}), F = {};
+let held = null;                      // v1.2: blocco ascoltato senza (B o pulsante tenuto)
 let sel = null, tab = 'presets', rq = 0, lastBoard = '', lastEd = '', lastSide = '', dragging = null;
 
 /* colore di ogni famiglia di blocchi */
@@ -137,7 +138,52 @@ function pedalHTML(b, s) {
   return '<div class="ped' + (on ? '' : ' off') + (sel === b ? ' sel' : '') + '" style="--c:' + colOf(b) + '" data-b="' + b + '"><div class="face"></div>' + star + '<div class="kn">' + mk + '</div><i class="lede"></i>' +
     '<div class="name">' + esc(B.name) + esc(lane) + '</div><div class="mdl lcd">' + esc(sub) + '</div><button class="fsw" data-f="' + b + '" title="On / off"></button></div>';
 }
+/* v1.2: manopole del pedale girabili direttamente sulla board (trascina in verticale, Shift = fine, rotella) */
+let kdrag = null;
+const skinParams = b => { try { return F.bparams(b).filter(p => p.t === 'knob' && !p.n && !/\.(slot|cap)$/.test(p.k)).slice(0, 6); } catch (e) { return []; } };
+function skinRedraw(ped) {
+  const b = ped.dataset.b, sv = ped.querySelector('svg.pskin'); if (!sv || !window.PedalSkin) return;
+  let nm = b; try { const mp = F.modelP(b); if (mp && mp.n) nm = mp.n[Math.round(mp.v)]; } catch (e) {}
+  const kv = skinParams(b).map(p => (p.v - p.min) / ((p.max - p.min) || 1));
+  const t = document.createElement('div'); t.innerHTML = PedalSkin.svg(b.replace(/2$/, ''), nm, { knobs: kv, on: F.isOn(b), scale: 1.1 });
+  sv.replaceWith(t.firstChild);
+}
+function ktip(x, y, txt) {
+  let t = $('#ktip'); if (!t) { t = document.createElement('div'); t.id = 'ktip'; document.body.appendChild(t); }
+  if (txt == null) { t.remove(); return; }
+  t.textContent = txt; t.style.left = (x + 14) + 'px'; t.style.top = (y - 30) + 'px';
+}
+function skinKnobSet(ped, ki, v) {
+  const p = skinParams(ped.dataset.b)[ki]; if (!p) return null;
+  const st = p.step > 0 ? p.step : (p.max - p.min) / 200;
+  v = Math.max(p.min, Math.min(p.max, Math.round((v - p.min) / st) * st + p.min));
+  if (Math.abs(v - p.v) > 1e-9) { F.setv(p.k, +v.toFixed(6)); skinRedraw(ped); }
+  return skinParams(ped.dataset.b)[ki];
+}
+function bindSkinKnobs() {
+  const L = $('#lanes'); if (L.__sk) return; L.__sk = 1;
+  L.addEventListener('pointerdown', ev => {
+    const g = ev.target.closest('.pkn[data-ki]'), ped = g && g.closest('.ped.skin'); if (!ped || ev.button) return;
+    ev.stopPropagation(); ev.preventDefault();
+    const ki = +g.dataset.ki, p0 = skinParams(ped.dataset.b)[ki]; if (!p0) return;
+    const y0 = ev.clientY, v0 = p0.v; let moved = false;
+    kdrag = ped.dataset.b;
+    ktip(ev.clientX, ev.clientY, p0.l + '  ' + fmtv(p0));
+    const mv = e => { const span = p0.max - p0.min, sens = e.shiftKey ? 900 : 180; if (Math.abs(e.clientY - y0) > 2) moved = true; const p = skinKnobSet(ped, ki, v0 + (y0 - e.clientY) / sens * span); if (p) ktip(e.clientX, e.clientY, p.l + '  ' + fmtv(p)); };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); kdrag = null; ktip(0, 0, null); if (moved) dndJust = Date.now(); lastBoard = ''; lastEd = ''; setTimeout(render, 150); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  }, true);
+  L.addEventListener('wheel', ev => {
+    const g = ev.target.closest('.pkn[data-ki]'), ped = g && g.closest('.ped.skin'); if (!ped || ev.ctrlKey) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const ki = +g.dataset.ki, p = skinParams(ped.dataset.b)[ki]; if (!p) return;
+    const st = p.step > 0 ? p.step : (p.max - p.min) / 100;
+    const q = skinKnobSet(ped, ki, p.v + (ev.deltaY < 0 ? 1 : -1) * st * (ev.shiftKey ? 1 : Math.max(1, Math.round((p.max - p.min) / st / 50))));
+    if (q) { ktip(ev.clientX, ev.clientY, q.l + '  ' + fmtv(q)); clearTimeout(L.__kt); L.__kt = setTimeout(() => { ktip(0, 0, null); lastEd = ''; render(); }, 900); }
+  }, { capture: true, passive: false });
+}
 function renderBoard(s, on) {
+  if (kdrag) return;                                         // si sta girando una manopola del pedale
   if (!on) { if (lastBoard) { $('#lanes').innerHTML = ''; $('#cables').innerHTML = ''; lastBoard = ''; } return; }
   let parts = { pre: [], post: [] };
   try { parts = F.chainParts(); } catch (e) {}
@@ -183,6 +229,8 @@ function renderBoard(s, on) {
   if (h === lastBoard) return;
   lastBoard = h;
   $('#lanes').innerHTML = h;
+  bindSkinKnobs();
+  $('#lanes').querySelectorAll('.pkn[data-ki]').forEach(g => { const ped = g.closest('.ped'), p = ped && skinParams(ped.dataset.b)[+g.dataset.ki]; if (p) { const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = p.l + ': ' + fmtv(p) + ' (drag or scroll)'; g.appendChild(t); } });
   $('#lanes').querySelectorAll('.ped').forEach(e => { e.onclick = ev => { if (ev.target.closest('.fsw') || Date.now() - dndJust < 300) return; sel = e.dataset.b; lastEd = ''; render(); }; e.onpointerdown = ev => dndStart(ev, e); });
   $('#lanes').querySelectorAll('.fsw').forEach(e => e.onclick = () => { const b = e.dataset.f, o = F.isOn(b); F.setv(b + '.on', o ? 0 : 1); });
   const ap = $('#addp'); if (ap) ap.onclick = () => openAddPanel();
@@ -289,6 +337,8 @@ function renderEditor(s, on) {
   let sub = ''; try { sub = M.short(b); } catch (e) {}
   let h = '<div class="eh" style="--c:' + col + '"><span class="sw"></span><div><h2>' + esc(B.name) + '</h2><div class="sub">' + esc(sub) + '</div></div><span class="sp"></span>' +
     (on1 && b !== 'amp' ? '<button class="pwr' + (isOn ? ' on' : '') + '" id="epwr" title="On / off"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.9a8 8 0 1 0 11.4 0"/></svg></button>' : '') +
+    (on1 && b !== 'amp' && (isOn || held === b) ? '<button class="btn' + (held === b ? ' pri' : '') + '" id="ehold" title="Hold (or hold B): hear the chain without this block">Hold: bypass</button>' : '') +
+    (() => { const pm = F.prevModel && F.prevModel(b), mp0 = F.modelP && F.modelP(b); return mp0 && mp0.n && pm != null && pm !== Math.round(mp0.v) && mp0.n[pm] ? '<button class="btn" id="eab" title="X: switch between the last two models">A/B · ' + esc(mp0.n[pm]) + '</button>' : ''; })() +
     '<button class="btn" id="eclose">Close</button></div>';
   /* modelli (con gli algoritmi Studio della stessa famiglia, come nell'app) */
   const mp = F.modelP && F.modelP(b);
@@ -323,13 +373,25 @@ function renderEditor(s, on) {
   if (h === lastEd) return;
   lastEd = h;
   $('#ebody').innerHTML = h;
+  if (mp && !F.isStu(b) && F.costOf) F.costOf(b).then(d => {          // v1.2: processore previsto per ogni modello (firmware v55t)
+    if (!d || sel !== b) return;
+    $('#ebody').querySelectorAll('.chip[data-mk="' + b + '.model"][data-v], .chip[data-mx="n"][data-v]').forEach(e => {
+      const v = d.m[+e.dataset.v]; if (v == null) return;
+      let i = e.querySelector('.cst'); if (!i) { i = document.createElement('i'); e.appendChild(i); }
+      i.className = 'cst ' + F.costCls(v, d.cap); i.textContent = v + '%';
+      e.title = v > d.cap ? 'Processor ' + v + '%: over the limit (' + d.cap + '%), the pedal would lighten other blocks or refuse' : 'Processor with this model: ' + v + '% (now ' + d.now + '%)';
+    });
+  });
   const wasHid = E.classList.contains('hid');
   E.classList.remove('hid');
   if (wasHid) requestAnimationFrame(drawCables);
   $('#eclose').onclick = () => { sel = null; render(); };
   const pw = $('#epwr'); if (pw) pw.onclick = () => F.setv(b + '.on', F.isOn(b) ? 0 : 1);
-  E.querySelectorAll('[data-mk]').forEach(e => e.onclick = () => F.setv(e.dataset.mk, +e.dataset.v));
-  E.querySelectorAll('[data-mx]').forEach(e => e.onclick = async () => { await F.pickModel(b, e.dataset.mx, +e.dataset.v); setTimeout(() => { const n = ns(); if (!F.isOn(b)) { const nb = Object.keys(n.BLK || {}).find(x => F.isOn(x) && x !== b && F.famKey(x) === F.famKey(b) && F.inChain(x)); if (nb) sel = nb; } render(); }, 900); });
+  E.querySelectorAll('[data-mk]').forEach(e => e.onclick = () => { if (e.dataset.mk === b + '.model' && mp) F.noteModel(b, Math.round(mp.v), +e.dataset.v); F.setv(e.dataset.mk, +e.dataset.v); });
+  const eh = $('#ehold');
+  if (eh) { eh.onpointerdown = ev => { ev.preventDefault(); holdBypass(b, true); eh.classList.add('pri'); const up = () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); holdBypass(b, false); }; window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); }; }
+  const eab = $('#eab'); if (eab) eab.onclick = () => { if (F.abSwap) { F.abSwap(b); lastEd = ''; setTimeout(render, 300); } };
+  E.querySelectorAll('[data-mx]').forEach(e => e.onclick = async () => { if (e.dataset.mx === 'n' && mp && !F.isStu(b)) F.noteModel(b, Math.round(mp.v), +e.dataset.v); await F.pickModel(b, e.dataset.mx, +e.dataset.v); setTimeout(() => { const n = ns(); if (!F.isOn(b)) { const nb = Object.keys(n.BLK || {}).find(x => F.isOn(x) && x !== b && F.famKey(x) === F.famKey(b) && F.inChain(x)); if (nb) sel = nb; } render(); }, 900); });
   E.querySelectorAll('[data-cap]').forEach(e => e.onclick = () => { if (b === 'amp') F.selectCap(+e.dataset.cap); else F.setv('amp2.cap', +e.dataset.cap); });
   E.querySelectorAll('[data-ir]').forEach(e => e.onclick = () => F.setv(b + '.slot', +e.dataset.ir));
   const rm = $('#erm'); if (rm) rm.onclick = async () => { if (H.confirm && !await H.confirm('Remove ' + B.name + ' from the chain?', 'It stays available in Add block.', 'Remove')) return; sel = null; F.removeBlock(b); };
@@ -818,7 +880,7 @@ async function pasteBlock(b) {
 /* =====================================================================================
    5. SCORCIATOIE DA TASTIERA
    ===================================================================================== */
-const KEYS = [['1 – 4', 'Snapshot A – D'], ['← / →', 'Previous / next preset (in Live: previous / next song)'], ['T', 'Tap tempo'], ['Space', 'Selected block on / off'],
+const KEYS = [['1 – 4', 'Snapshot A – D'], ['← / →', 'Previous / next preset (in Live: previous / next song)'], ['T', 'Tap tempo'], ['Space', 'Selected block on / off'], ['B (hold)', 'Hear the chain without the selected block'], ['X', 'A/B: switch the selected block between its last two models'],
   ['Delete', 'Remove the selected block'], ['A', 'Add a block'], ['Ctrl+S', 'Save the preset (shows what changed)'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],
   ['Ctrl+C / Ctrl+V', 'Copy / paste the settings of the selected block'], ['L', 'Live view'], ['U', 'Tuner'], ['Esc', 'Close the editor or a window'], ['Ctrl − / + / 0', 'Zoom'], ['F1 or ?', 'This list']];
 function showKeys() { modal('<h3>Keyboard shortcuts</h3><table class="dtab">' + KEYS.map(([k, d]) => '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(d) + '</td></tr>').join('') + '</table><div class="erow"><button class="btn" data-c>Close</button></div>'); $('#mbox').querySelector('[data-c]').onclick = closeModal; }
@@ -854,9 +916,18 @@ document.addEventListener('keydown', e => {
   if (k === 'l') { return live ? liveClose() : liveOpen(null); }
   if (live) return;
   if (k === 'a') return openAddPanel();
+  if (k === 'b' && sel) { e.preventDefault(); if (!e.repeat && sel !== 'amp' && F.onP && F.onP(sel)) holdBypass(sel, true); return; }
+  if (k === 'x' && sel) { e.preventDefault(); if (F.abSwap && F.prevModel(sel) != null) { F.abSwap(sel); lastEd = ''; setTimeout(render, 300); } else toast('Pick another model first: X then switches between the two'); return; }
   if (e.key === ' ' && sel) { e.preventDefault(); if (F.onP && F.onP(sel) && sel !== 'amp') F.setv(sel + '.on', F.isOn(sel) ? 0 : 1); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); removeSel(); }
 });
+/* v1.2: ascolto senza il blocco finche' si tiene premuto (pulsante o tasto B) */
+function holdBypass(b, down) {
+  if (down) { if (held || !F.isOn(b)) return; held = b; F.setv(b + '.on', 0); }
+  else if (held) { const h = held; held = null; F.setv(h + '.on', 1); lastEd = ''; setTimeout(render, 200); }
+}
+document.addEventListener('keyup', e => { if (e.key.toLowerCase() === 'b' && held) holdBypass(held, false); });
+window.addEventListener('blur', () => { if (held) holdBypass(held, false); });
 function flashTap() { const t = $('#tap'); t.classList.add('hit'); setTimeout(() => t.classList.remove('hit'), 120); }
 $('#bkeys').onclick = showKeys;
 

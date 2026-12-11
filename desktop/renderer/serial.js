@@ -182,6 +182,9 @@
       if (path === '/api/pexport') { const i = +qs.get('s'), PS = JSON.parse(this.fx['/api/presets'] || '{}').slots || []; return { status: 200, text: JSON.stringify({ name: PS[i] ? PS[i].name : 'Preset', d: btoa('demo preset ' + i) }) }; }
       if (path === '/api/tuner') { if (qs.has('on')) this.tun = +qs.get('on'); return { status: 200, text: JSON.stringify({ on: this.tun ? 1 : 0, ok: 1, name: 'A', oct: 2, c: 3.2, hz: 110.2, ref: 440, lvl: -20 }) }; }
       if (path === '/api/pload') return { status: 200, text: '{"ok":1}' };
+      if (path === '/api/cost') { const b = qs.get('b') || '', mp = this.par.params.find(x => x.k === b + '.model'), n = mp && mp.n ? mp.n.length : 0;
+        const h = (i) => { let x = 7; for (const ch of b + i) x = (x * 31 + ch.charCodeAt(0)) % 997; return x; };
+        return { status: n ? 200 : 404, text: JSON.stringify({ b, now: 41, cap: 93, m: Array.from({ length: n }, (_, i) => 44 + h(i) % 52) }) }; }
       const t = this.fx[path];
       return { status: 200, text: t || '{}' };
     }
