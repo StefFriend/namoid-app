@@ -1936,9 +1936,26 @@ function renderEditor(){
       'Chorale': 'Chorale: a reverb with a choir-like vowel on the tail. Vowel sweeps a-e-i-o-u; it opens a little when you play harder. Resonance sets how vocal it sounds.',
       'Swell': 'Swell: every new note fades into the reverb over Rise. Swell = Reverb fades only the reverb; All fades your dry note too, like a volume pedal.',
       'Magneto': 'Magneto: a four-head tape echo feeding the reverb. Echo is the head spacing (60–300 ms), Heads picks which heads play, Repeats the feedback, with tape wow and a dark, saturated repeat.',
-      'Reflections': 'Reflections: the early reflections of a real room with a short tail. Size sets the room, Position moves you from near the source (strong, clear reflections) to the back of the room (more tail).'
+      'Reflections': 'Reflections: the early reflections of a real room with a short tail. Size sets the room, Position moves you from near the source (strong, clear reflections) to the back of the room (more tail).',
+      'OCD': 'OCD: MOSFET overdrive, from light crunch to thick amp-like distortion with full lows. Mode HP is brighter and more open, LP warmer.',
+      'Bluesbreaker': 'Bluesbreaker: low-gain, very transparent overdrive (Bluesbreaker / King of Tone family): a lot of your clean tone stays in, mids slightly forward.',
+      'Zendrive': 'Zendrive: Dumble-style overdrive: the mids are pushed before the clipping for a smooth, vocal lead. Voice moves and strengthens that mid push.',
+      'HM-2': 'HM-2: the Swedish "chainsaw" distortion. Dist, then the active EQ: Low and High both at maximum give the classic death-metal buzz; turn them down for a normal heavy tone.',
+      'Fuzz Factory': 'Fuzz Factory: an unstable germanium fuzz. Comp low = gated, sputtering fuzz; Gate cuts the noise and the tails; below 50% Stab starts to squeal and oscillate on its own, like the real pedal (keep it at 100 for a normal fuzz).',
+      'Memory Man': 'Memory Man: an analog bucket-brigade delay with chorus or vibrato on the repeats (Rate, Depth, Mode).',
+      'Filter Delay': 'Filter Delay: the repeats run through a resonant filter that sweeps up and down (Rate, Sweep, Reson.); with Sweep 0 the filter stays fixed.',
+      'dly:Lo-Fi': 'Lo-Fi delay: telephone-band repeats, reduced bits and sample rate (Crush), saturation and a speed wobble.',
+      'Crystal': 'Crystal: every repeat comes back shifted (+12, +7, +5 or -12 semitones), so the echoes keep climbing (or falling). Shift sets how much of the shifted signal goes back in.',
+      'filt:Freeze': 'Freeze (Filter block): holds the note or chord you are playing, clean, while you keep playing over it. Trigger Engage = it captures when the block is switched on (footswitch or Chocolate) and fades out with Release when you switch it off; Trigger Hold = it captures when Hold goes On (map Hold to a MIDI switch).',
+      'Octave': 'Octave (Filter block): polyphonic octaves, also on chords: one octave down, one up and two up, each with its own level, plus the dry signal. Tone darkens the octaves.',
+      'Feedbacker': 'Feedbacker: the sound of an amp feeding back at high volume. Hold a note: after Rise a sustained voice comes in (same note, octave, octave + fifth or two octaves) and stays while the string dies away; it stops when you mute the strings (Gate).',
+      'FET Comp': 'FET Comp: a very fast compressor (1176 / Cali76 style). Input drives into the compression, Output sets the level, Attack and Release go from 1 to 7 like on the original (7 = fastest), Ratio "All" is the famous all-buttons mode. Mix blends in the dry signal (parallel compression).',
+      'Width': 'Width: widens the stereo image. On a mono signal it creates the sides with a short delay (Delay); on a stereo signal it scales the sides. Bass Mono keeps the lows in the centre below the chosen frequency.'
     };
-    if ((b === 'mod' || b === 'mod2' || b === 'rev' || b === 'rev2') && mp && NEWN[mp.n[Math.round(mp.v)]]) h += '<span class="note">' + esc(NEWN[mp.n[Math.round(mp.v)]]) + '</span>';
+    if (/^(mod|mod2|rev|rev2|drv|drv2|dly|dly2|filt|comp|comp2|eq|eq2)$/.test(b) && mp) {
+      const nm0 = mp.n[Math.round(mp.v)], nt = NEWN[b.replace(/2$/, '') + ':' + nm0] || NEWN[nm0];
+      if (nt) h += '<span class="note">' + esc(nt) + '</span>';
+    }
     h += '<span class="note">Drag a knob up or down. Long-press to type a value.</span>';
   }
   if (edTab === 'route') h += routeHTML(b);
