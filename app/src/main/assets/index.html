@@ -1927,6 +1927,18 @@ function renderEditor(){
     if (!isAcAmp && !isBassAmp && (b === 'camp' || b === 'camp2') && PK[b + '.stk'] && Math.round(PK[b + '.stk'].v) === 2) h += '<span class="note">With the Vox stack, Middle does nothing (as on a real AC30).</span>';
     if ((b === 'filt') && mp && mp.n[Math.round(mp.v)] === 'Slack') h += '<span class="note">Slack: each note starts slightly sharp and settles, like a looser string (up to 40 cents, more when you pick harder). Glide: how long it takes to settle. Soft: a gentler attack. Body: more fundamental, less sparkle. Sens: how hard a pick counts as a full one. Put it first in the chain, before drives and amp. Adds 1-4 ms of delay.</span>';
     if (!isAcAmp && !isBassAmp && (b === 'camp' || b === 'camp2')) h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
+    const NEWN = {
+      'Small Clone': 'Small Clone: the classic bucket-brigade chorus. Rate and the Depth switch (Shallow or Deep, the "underwater" one). Level 100 = dry and chorus in equal parts, as on the pedal; it is mono, a bit dark and soft on the peaks.',
+      'Small Stone': 'Small Stone: the 4-stage OTA phaser. Rate only, plus Color: on adds feedback for a deeper, more vocal and resonant sweep. Level 100 = 50/50 like the pedal.',
+      'Pattern Trem': 'Pattern Trem: a rhythmic tremolo on 16-step patterns. Speed is steps per second; with Sync each step is one subdivision of the tempo (1/16 = sixteenth notes). Shape goes from square chops to smooth swells.',
+      'Quadrature': 'Quadrature: a frequency shifter. Up or Down moves every frequency by Freq Hz (not musical, inharmonic); a few Hz at Level 50 gives an endless barber-pole phase, tens of Hz a metallic ring. Stereo = up on the left, down on the right; AM = ring-style amplitude modulation.',
+      'Cloud': 'Cloud: a huge, diffuse reverb, the attack melts into a cloud. Diffuse sets how much; Mod moves the tail. Decay up to about 24 s.',
+      'Chorale': 'Chorale: a reverb with a choir-like vowel on the tail. Vowel sweeps a-e-i-o-u; it opens a little when you play harder. Resonance sets how vocal it sounds.',
+      'Swell': 'Swell: every new note fades into the reverb over Rise. Swell = Reverb fades only the reverb; All fades your dry note too, like a volume pedal.',
+      'Magneto': 'Magneto: a four-head tape echo feeding the reverb. Echo is the head spacing (60–300 ms), Heads picks which heads play, Repeats the feedback, with tape wow and a dark, saturated repeat.',
+      'Reflections': 'Reflections: the early reflections of a real room with a short tail. Size sets the room, Position moves you from near the source (strong, clear reflections) to the back of the room (more tail).'
+    };
+    if ((b === 'mod' || b === 'mod2' || b === 'rev' || b === 'rev2') && mp && NEWN[mp.n[Math.round(mp.v)]]) h += '<span class="note">' + esc(NEWN[mp.n[Math.round(mp.v)]]) + '</span>';
     h += '<span class="note">Drag a knob up or down. Long-press to type a value.</span>';
   }
   if (edTab === 'route') h += routeHTML(b);
