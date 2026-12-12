@@ -6,6 +6,7 @@ window.__ns = () => ({ S, P, PK, G: typeof G !== 'undefined' ? G : [], ORD, BLK,
 window.__nf = { bparams, onP, isOn, modelP, hasBlk, inChain, chainParts, setv, setNow, reload, loadPreset, savePreset, newPreset, recallSnap, doTap,
   openTuner, closeTuner, importNam, importIr, loadCaps, loadIrs, selectCap, delItem, pickModel, removeBlock, cvar, dual, ddiOn, isCabSim, famOf, famKey, isStu, stuFam, stuFree, noAmp2, defOrd, getj, toast,
   noteModel: typeof noteModel !== 'undefined' ? noteModel : () => {}, abSwap: typeof abSwap !== 'undefined' ? abSwap : null, prevModel: b => typeof PREVM !== 'undefined' ? PREVM[b] : undefined,
+  lvSignal: typeof lvSignal !== 'undefined' ? lvSignal : null, kPow: typeof kPow !== 'undefined' ? kPow : null,
   costOf: typeof costOf !== 'undefined' ? costOf : null, costCls: typeof costCls !== 'undefined' ? costCls : null,
   laneOf: typeof laneOf !== 'undefined' ? laneOf : () => 0, ampIn: typeof ampIn !== 'undefined' ? ampIn : () => true,
   pathsOn: typeof pathsOn !== 'undefined' ? pathsOn : () => false, panTxt: typeof panTxt !== 'undefined' ? panTxt : () => '' };

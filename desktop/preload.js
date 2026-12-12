@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('studioHost', {
   portPicked: id => ipcRenderer.send('port-picked', id),
   openExternal: url => ipcRenderer.invoke('open-external', url),
   version: () => ipcRenderer.invoke('app-version'),
+  fwBackup: (name, data) => ipcRenderer.invoke('fw-backup', { name, data }), md5: data => ipcRenderer.invoke('md5', data), revealFile: f => ipcRenderer.invoke('reveal-file', f),
   zoomStep: d => ipcRenderer.send('zoom-step', d),
   lib: {
     root: () => ipcRenderer.invoke('lib-root'), chooseRoot: () => ipcRenderer.invoke('lib-choose-root'), list: () => ipcRenderer.invoke('lib-list'),

@@ -44,7 +44,7 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   const ses = win.webContents.session;
-  ses.setPermissionCheckHandler((wc, perm) => perm === 'serial' || perm === 'clipboard-sanitized-write');
+  ses.setPermissionCheckHandler((wc, perm) => perm === 'serial' || perm === 'clipboard-sanitized-write' || perm === 'media' || perm === 'speaker-selection');   // v1.3: elenco delle uscite audio (nomi) e scelta della scheda del pedale
   ses.setDevicePermissionHandler(d => d.deviceType === 'serial');
   ses.on('select-serial-port', (event, ports, wc, callback) => {
     event.preventDefault();
@@ -138,6 +138,16 @@ ipcMain.on('prompt-sync', (event, { message, def }) => {
 });
 ipcMain.handle('open-external', (e, url) => shell.openExternal(url));
 ipcMain.handle('app-version', () => app.getVersion());
+/* v1.3: aggiornamento del firmware come il Flasher: copia di riserva del firmware attuale e MD5 per la verifica */
+ipcMain.handle('fw-backup', (e, { name, data }) => {
+  const dir = path.join(libEnsure(), 'Firmware backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, String(name).replace(/[\\/:*?"<>|]/g, '_'));
+  fs.writeFileSync(f, Buffer.from(data));
+  return f;
+});
+ipcMain.handle('md5', (e, data) => crypto.createHash('md5').update(Buffer.from(data)).digest('hex'));
+ipcMain.handle('reveal-file', (e, f) => { shell.showItemInFolder(String(f)); return true; });
 
 /* ---------------- libreria sul PC (catture, IR, preset, scalette) ---------------- */
 const LIB_SUB = ['Captures', 'IRs', 'Presets', 'Setlists'];

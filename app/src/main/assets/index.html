@@ -208,6 +208,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .segw{display:flex;flex-direction:column;gap:8px}
 .segw>span{font-size:13px;font-weight:600}
 .models{display:flex;flex-wrap:wrap;gap:6px}
+.plrow{display:flex;align-items:center;gap:10px;margin-top:6px}.plrow .pll{font-size:12px;color:var(--mut);white-space:nowrap}.plrow input{flex:1;min-width:0}.plrow .v{min-width:56px;text-align:right;font-variant-numeric:tabular-nums}
+.plmsg{font-size:12.5px;color:var(--mut);margin-top:6px}.plmsg b{color:var(--fg)}
 .abrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:-6px 0 12px;flex-shrink:0}
 .abrow .hbtn{touch-action:none;user-select:none;-webkit-user-select:none}
 .abrow #ehold.on{background:var(--warn);color:#000;border-color:var(--warn)}
@@ -650,6 +652,8 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
     </div>
     <div class="hid" id="tapc"><span id="tsub"></span></div>
     <div class="slider"><svg class="i" viewBox="0 0 24 24" style="color:var(--mut)"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6"/></svg><input type="range" id="vol" aria-label="Volume"><span class="v" id="volv">–</span></div>
+    <div class="plrow hid" id="plrow"><span class="pll">Preset level</span><input type="range" id="plvl" aria-label="Preset level"><span class="v" id="plvv">–</span><button class="hbtn" id="plmatch" title="Play for a few seconds: the preset is set to the same loudness as your reference preset">Match</button></div>
+    <div class="plmsg hid" id="plmsg"></div>
     <div class="meters m1" aria-label="Levels"><span>IN</span><div class="mseg" id="min"></div><span class="num" id="nin">–</span><span>OUT</span><div class="mseg" id="mout"></div><span class="num" id="nout">–</span></div>
   </section>
 
@@ -705,7 +709,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
       <div class="segw"><span>Block size</span><div class="seg" id="sblk"></div></div>
       <div class="segw"><span>Safety margin</span><div class="seg" id="slat"></div></div>
       <div class="optr"><div class="tx"><b>Steady power draw</b><span>Keeps the load constant: less tone in the input</span></div><button class="sw" id="scl" aria-label="Steady power draw"></button></div>
-      <div class="optr hid" id="rlvm"><div class="tx"><b>Level match</b><span>Switching model in a block keeps a similar volume (the models that were much louder or quieter are corrected)</span></div><button class="sw" id="slvm" aria-label="Level match"></button></div>
+      <div class="optr hid" id="rlvm"><div class="tx"><b>Level match</b><span>Switching model in a block, or NAM capture, keeps a similar volume (captures added with app 3.38 or later)</span></div><button class="sw" id="slvm" aria-label="Level match"></button></div>
       <div class="optr" id="rnotch"><div class="tx"><b>6 kHz filter</b><span>Removes a faint 6 kHz whistle from the input</span></div><button class="sw" id="snotch" aria-label="6 kHz filter"></button></div>
       <div class="optr" id="rhum"><div class="tx"><b>Noiseless single coil</b><span>Removes mains hum and buzz (50/60 Hz and harmonics) like hum-cancelling pickups; the notes stay untouched</span></div><button class="sw" id="shum" aria-label="Noiseless single coil"></button></div>
       <div class="segw" id="rmains"><span>Mains</span><div class="seg"><button data-mains="0">50 Hz</button><button data-mains="1">60 Hz</button></div></div>
@@ -1238,6 +1242,8 @@ function renderPlay(){
     if (e.dataset.fn === '9') return getj('/api/looper?a=press').then(d => toast('Looper: ' + (['off', 'empty', 'recording', 'playing', 'overdubbing', 'stopped'][d.st] || '')));
     const f = fsGroups()['ABCD'.indexOf(e.dataset.k)]; if (f.blks.length) toggleGroup(f.blks); else openFs(e.dataset.k); });
   renderTap();
+  const pl = PK['p.lvl']; $('#plrow').classList.toggle('hid', !pl || ddiOn());
+  if (pl && dragging !== 'p.lvl'){ const r = $('#plvl'); r.min = pl.min; r.max = pl.max; r.step = pl.step; r.value = pl.v; rangeFill(r); $('#plvv').textContent = fmt(pl, pl.v); }
   const v = PK['out.vol']; if (v && dragging !== 'out.vol'){ const r = $('#vol'); r.min = v.min; r.max = v.max; r.step = v.step; r.value = v.v; rangeFill(r); $('#volv').textContent = fmt(v, v.v); }
 }
 $('#gochain').onclick = () => show('chain');
@@ -1246,6 +1252,44 @@ $('#qtun').onclick = () => openTuner();
 $('#qsave').onclick = () => openPresets('save');
 $('#vol').oninput = ev => { const p = PK['out.vol']; if (!p) return; dragging = 'out.vol'; p.v = +ev.target.value; rangeFill(ev.target); $('#volv').textContent = fmt(p, p.v); send('out.vol', p.v); };
 $('#vol').onchange = () => setTimeout(() => { if (dragging === 'out.vol') dragging = null; }, 350);
+/* v3.38: livello del preset e "Match": si suona qualche secondo, il pedale misura la sonorita' d'ingresso e d'uscita
+   (pesata K, solo mentre si suona) e il livello del preset si regola perche' il guadagno sia quello del preset di
+   riferimento (il primo misurato, finche' non se ne sceglie un altro). Il riferimento resta in questo dispositivo. */
+$('#plvl').oninput = ev => { const p = PK['p.lvl']; if (!p) return; dragging = 'p.lvl'; p.v = +ev.target.value; rangeFill(ev.target); $('#plvv').textContent = fmt(p, p.v); send('p.lvl', p.v); };
+$('#plvl').onchange = () => setTimeout(() => { if (dragging === 'p.lvl') dragging = null; }, 350);
+const plRef = { get(){ try { const v = localStorage.getItem('plvl.ref'); return v == null ? null : +v; } catch(e) { return null; } },
+                set(v){ try { v == null ? localStorage.removeItem('plvl.ref') : localStorage.setItem('plvl.ref', String(v)); } catch(e) {} } };
+let plBusy = false;
+function plMsg(h){ const m = $('#plmsg'); m.classList.toggle('hid', !h); m.innerHTML = h || ''; }
+$('#plmatch').onclick = async () => {
+  if (plBusy) return;
+  const p = PK['p.lvl']; if (!p) return;
+  plBusy = true; $('#plmatch').disabled = true;
+  try {
+    await getj('/api/lmeter?start=1');
+    const t0 = Date.now(); let d = null;
+    while (Date.now() - t0 < 40000){
+      await new Promise(r => setTimeout(r, 500));
+      d = await getj('/api/lmeter');
+      const left = Math.max(0, 8 - d.sec);
+      plMsg('Play as you normally would… <b>' + Math.ceil(left) + ' s</b>' + (d.sec < 0.3 ? ' (waiting for the guitar)' : ''));
+      if (d.sec >= 8) break;
+    }
+    await getj('/api/lmeter?stop=1');
+    if (!d || d.sec < 3) { plMsg('Not enough playing to measure: try again and play for a few seconds.'); return; }
+    const ref = plRef.get(), cur = p.v;
+    if (ref == null){
+      plRef.set(d.gain + cur);
+      plMsg('This preset is now the reference. Match the others to it. <button class="hbtn" id="plnew">New reference</button>');
+    } else {
+      const nv = Math.max(p.min, Math.min(p.max, Math.round((ref - d.gain) * 2) / 2));
+      setv('p.lvl', nv);
+      plMsg('Preset level ' + fmt(p, cur) + ' → <b>' + fmt(p, nv) + '</b>' + (nv === p.min || nv === p.max ? ' (at the end of the range)' : '') + '. <button class="hbtn" id="plnew">Make this the reference</button>');
+    }
+    const nb = $('#plnew'); if (nb) nb.onclick = () => { plRef.set(d.gain + PK['p.lvl'].v); plMsg('This preset is now the reference.'); };
+  } catch(e) { plMsg('Measurement not available: update the pedal firmware (v56a or later).'); }
+  finally { plBusy = false; $('#plmatch').disabled = false; }
+};
 $('#bmute').onclick = async () => { try { await fetch('/api/mute'); } catch(e) {} };
 /* tap tempo: i tocchi si misurano qui (il ritardo di Wi-Fi e Bluetooth non conta), al pedale va la media */
 let taps = [];
@@ -1928,7 +1972,7 @@ function tabsFor(b){
   return t;
 }
 function capList(key, cur, needLite){
-  const list = CAPS.map((c, i) => c ? '<button class="radio' + (i === cur ? ' on' : '') + '" style="--c:var(--amp)" data-cap="' + i + '"' + (needLite && !c.lite ? ' disabled' : '') + '><span class="dot"></span><span class="tx"><b class="ell">' + esc(c.name) + '</b><span>' + [c.full ? 'Full' : '', c.lite ? 'Lite' : '', c.cab ? 'cab included' : ''].filter(Boolean).join(' · ') + (needLite && !c.lite ? ' · no Lite version' : '') + '</span></span><span class="small mut">' + String(i + 1).padStart(2, '0') + '</span></button>' : '').join('');
+  const list = CAPS.map((c, i) => c ? '<button class="radio' + (i === cur ? ' on' : '') + '" style="--c:var(--amp)" data-cap="' + i + '"' + (needLite && !c.lite ? ' disabled' : '') + '><span class="dot"></span><span class="tx"><b class="ell">' + esc(c.name) + '</b><span>' + [c.full ? 'Full' : '', c.lite ? 'Lite' : '', c.cab ? 'cab included' : '', c.lv == null && 'lv' in (CAPS.find(x => x && 'lv' in x) || {}) ? 'add it again to match its level' : ''].filter(Boolean).join(' · ') + (needLite && !c.lite ? ' · no Lite version' : '') + '</span></span><span class="small mut">' + String(i + 1).padStart(2, '0') + '</span></button>' : '').join('');
   return '<div class="list" data-ck="' + key + '">' + (list || '<span class="note">No captures: add one in Library › Amps.</span>') + '</div>';
 }
 function renderEditor(){
@@ -1995,6 +2039,11 @@ function renderEditor(){
     if ((b === 'filt') && mp && mp.n[Math.round(mp.v)] === 'Slack') h += '<span class="note">Slack: each note starts slightly sharp and settles, like a looser string (up to 40 cents, more when you pick harder). Glide: how long it takes to settle. Soft: a gentler attack. Body: more fundamental, less sparkle. Sens: how hard a pick counts as a full one. Put it first in the chain, before drives and amp. Adds 1-4 ms of delay.</span>';
     if (!isAcAmp && !isBassAmp && (b === 'camp' || b === 'camp2')) h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
     const NEWN = {
+      'Metal Zone': 'Metal Zone: modern high-gain distortion, two hard stages with a mid boost before the clipping. EQ after it: Low, High and a semi-parametric Mid (Freq 200 Hz to 5 kHz) for scooped or cutting metal tones without a NAM capture.',
+      'Bass Driver': 'Bass Driver: preamp and overdrive for bass. Blend mixes the clean signal back in so the low end stays full; Bass, Treble and Presence, and a built-in cabinet voicing, so it also works straight into a mixer or interface.',
+      'Harmonizer': 'Harmonizer: a second voice that follows the scale. Pick Key and Scale (major, minor, Dorian, Mixolydian, harmonic minor) and the interval: a third, fourth, fifth or sixth above or below, or the octave. It tracks single notes (not chords); play in the key you set.',
+      'filt:Capo': 'Capo: the whole signal up or down by up to 12 semitones, fully wet: Shift -2 = a whole tone down (Drop D sound on a normal tuning), +2 = capo on the 2nd fret. Track Fast = less delay, Smooth = cleaner on chords.',
+      'rev:Reverse': 'Reverse: a reverb played backwards in segments of Time: the tail swells up into the note instead of fading. Decay sets how long the reverb is, Tone how bright; the dry signal always passes untouched.',
       'Small Clone': 'Small Clone: the classic bucket-brigade chorus. Rate and the Depth switch (Shallow or Deep, the "underwater" one). Level 100 = dry and chorus in equal parts, as on the pedal; it is mono, a bit dark and soft on the peaks.',
       'Small Stone': 'Small Stone: the 4-stage OTA phaser. Rate only, plus Color: on adds feedback for a deeper, more vocal and resonant sweep. Level 100 = 50/50 like the pedal.',
       'Pattern Trem': 'Pattern Trem: a rhythmic tremolo on 16-step patterns. Speed is steps per second; with Sync each step is one subdivision of the tempo (1/16 = sixteenth notes). Shape goes from square chops to smooth swells.',
@@ -2087,6 +2136,7 @@ function expShapeHTML(m, i){
   return '<div class="row xshape" style="gap:8px;flex-wrap:wrap">' +
     '<select data-xcv="' + i + '" aria-label="Curve">' + XCURVE.map((t, j) => '<option value="' + j + '"' + ((m.cv || 0) === j ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' +
     '<label class="small" style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-xinv="' + i + '"' + (m.inv ? ' checked' : '') + '>Reverse</label>' +
+    ('au' in m ? '<label class="small" style="display:flex;align-items:center;gap:4px" title="Moving the pedal turns the block on; resting at the heel for half a second turns it off (a volume block stays on)"><input type="checkbox" data-xau="' + i + '"' + (m.au ? ' checked' : '') + '>Auto on/off</label>' : '') +
     '<label class="small">Heel <input type="number" min="0" max="100" step="1" value="' + lo + '" data-xlo="' + i + '" style="width:58px" aria-label="Parameter at heel (%)">%</label>' +
     '<label class="small">Toe <input type="number" min="0" max="100" step="1" value="' + hi + '" data-xhi="' + i + '" style="width:58px" aria-label="Parameter at toe (%)">%</label></div>' +
     '<span class="note">Reverse: heel = ' + hi + '%, toe = ' + lo + '% of the parameter.</span>';
@@ -2095,6 +2145,7 @@ function expShapeWire(E, after){
   const go = async (i, q) => { await midiApi('/api/midiset?i=' + i + '&' + q); if (after) after(); };
   E.querySelectorAll('[data-xcv]').forEach(e => e.onchange = () => go(e.dataset.xcv, 'cv=' + e.value));
   E.querySelectorAll('[data-xinv]').forEach(e => e.onchange = () => go(e.dataset.xinv, 'inv=' + (e.checked ? 1 : 0)));
+  E.querySelectorAll('[data-xau]').forEach(e => e.onchange = () => go(e.dataset.xau, 'au=' + (e.checked ? 1 : 0)));
   const pc = v => Math.max(0, Math.min(100, +v || 0)) / 100;
   E.querySelectorAll('[data-xlo]').forEach(e => e.onchange = () => go(e.dataset.xlo, 'lo=' + pc(e.value)));
   E.querySelectorAll('[data-xhi]').forEach(e => e.onchange = () => go(e.dataset.xhi, 'hi=' + pc(e.value)));
@@ -2103,7 +2154,7 @@ async function exprAdd(k){
   if (!MD) await midiApi('/api/midi');
   if (!MD) return toast('MIDI not available');
   const i = MD.map.findIndex(m => !m); if (i < 0) return toast('MIDI table full');
-  await midiApi('/api/midiset?i=' + i + '&t=0&n=11&m=2&a=1&k=' + encodeURIComponent(k));
+  await midiApi('/api/midiset?i=' + i + '&t=0&n=11&m=2&a=1&k=' + encodeURIComponent(k) + (/^(filt2?|vol2?)\./.test(k) && /\.pedal$/.test(k) ? '&au=1' : ''));   /* v3.38: wah e volume con auto on/off di serie */
   await midiApi('/api/midilearn?i=' + i);
   toast('Move the expression pedal');
   renderEditor();
@@ -2340,6 +2391,98 @@ function a2C(cfg){
 const CRCT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++){ let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
 function crc32(u){ let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRCT[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 function nameBytes(s){ let nm = new TextEncoder().encode(s); while (nm.length > 63) nm = new TextEncoder().encode(new TextDecoder().decode(nm.slice(0, nm.length - 1)).replace(/\uFFFD$/, '')); return nm; }
+/* v3.38: livello della cattura (Level match). Si fa suonare alla cattura un segnale di chitarra di prova (corde
+   pizzicate sintetiche, picchi -10 dBFS, lo stesso delle misure sui modelli del pedale) e se ne misura il guadagno
+   pesato K. Il pedale porta poi ogni cattura allo stesso livello. Modello A2 di NAM: riferimento in JS (stesse
+   equazioni del motore del pedale, componente a2_ref). Si usa la Lite se c'e' (7 volte piu' veloce). */
+const A2K = [6,6,6,6,6,6,6,6,6,6,6,6,6,6,15,15,6,6,6,6,6,6,6], A2D = [1,3,7,17,41,101,239,1,3,7,17,41,101,239,1,13,1,3,7,17,41,101,239];
+function lvSignal(){
+  const FS = 48000, N = 4 * FS, sig = new Float32Array(N);
+  let rs = 777 >>> 0;
+  const frand = () => { rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0; return (rs >>> 8) / 16777216; };
+  const notes = [[82.41,0,0],[110,164.8,220],[146.8,0,0],[196,246.9,329.6],[329.6,0,0],[98,146.8,196],[440,0,0],[659.3,0,0],[123.5,185,246.9],[82.41,123.5,164.8],[261.6,0,0],[164.8,0,0]];
+  for (let k = 0; k < 16; k++){
+    const ch = notes[k % notes.length], t0 = Math.floor(k * N / 16), len = Math.floor(N / 16) + 12000;
+    for (let v = 0; v < 3; v++){
+      if (ch[v] <= 0) continue;
+      const L = Math.floor(FS / Math.fround(ch[v]) + 0.5), line = new Float32Array(L);
+      for (let i = 0; i < L; i++) line[i] = 2 * frand() - 1;
+      let prev = 0, p = 0; const d = v * 600;
+      for (let i = 0; i < len && t0 + d + i < N; i++){
+        const x = line[p], y = Math.fround(0.498 * (x + prev)); prev = x; line[p] = Math.fround(y * 0.999); p = (p + 1) % L;
+        sig[t0 + d + i] += x * 0.14;
+      }
+    }
+  }
+  let pk = 0; for (let i = 0; i < N; i++) pk = Math.max(pk, Math.abs(sig[i]));
+  for (let i = 0; i < N; i++) sig[i] *= 0.316 / pk;
+  return sig;
+}
+function kPow(x){
+  const st = [[1.53512485958697,-2.69169618940638,1.19839281085285,-1.69065929318241,0.73248077421585],[1,-2,1,-1.99004745483398,0.99007225036621]];
+  const z = [[0,0],[0,0]]; let e = 0;
+  for (let i = 0; i < x.length; i++){
+    let v = x[i];
+    for (let s = 0; s < 2; s++){ const q = st[s], y = q[0] * v + z[s][0]; z[s][0] = q[1] * v - q[3] * y + z[s][1]; z[s][1] = q[2] * v - q[4] * y; v = y; }
+    if (i >= 4800) e += v * v;
+  }
+  return e / (x.length - 4800);
+}
+/* esegue il modello A2 (C canali) sui campioni x; restituisce l'uscita */
+async function a2Run(C, w, x, tick){
+  const NL = 23, HK = 16;
+  let p = 0; const rech = w.slice(0, C); p = C;
+  const Ls = [];
+  for (let l = 0; l < NL; l++){
+    const K = A2K[l], D = A2D[l], cw = new Float32Array(K * C * C);
+    for (let i = 0; i < C; i++) for (let j = 0; j < C; j++) for (let k = 0; k < K; k++) cw[(k * C + i) * C + j] = w[p++];
+    const b = w.slice(p, p + C); p += C; const mix = w.slice(p, p + C); p += C;
+    const u = w.slice(p, p + C * C); p += C * C; const c = w.slice(p, p + C); p += C;
+    let R = 1; while (R < (K - 1) * D + 1) R <<= 1;
+    Ls.push({ K, D, cw, b, mix, u, c, hist: new Float32Array(R * C), mask: R - 1, wp: 0 });
+  }
+  const hw = new Float32Array(HK * C); for (let j = 0; j < C; j++) for (let k = 0; k < HK; k++) hw[k * C + j] = w[p++];
+  const hb = w[p++], scale = w[p++];
+  const hh = new Float32Array(16 * C); let hwp = 0;
+  const lin = new Float32Array(C), hs = new Float32Array(C), a = new Float32Array(C), y = new Float32Array(x.length);
+  for (let f = 0; f < x.length; f++){
+    const xin = x[f];
+    for (let c = 0; c < C; c++){ lin[c] = rech[c] * xin; hs[c] = 0; }
+    for (let l = 0; l < NL; l++){
+      const L = Ls[l], K = L.K, D = L.D, mask = L.mask, hist = L.hist, t = L.wp;
+      hist.set(lin, t * C);
+      for (let i = 0; i < C; i++){
+        let z = L.b[i] + L.mix[i] * xin;
+        for (let k = 0; k < K; k++){
+          const ho = ((t - (K - 1 - k) * D) & mask) * C, wo = (k * C + i) * C;
+          for (let j = 0; j < C; j++) z += L.cw[wo + j] * hist[ho + j];
+        }
+        a[i] = z >= 0 ? z : 0.01 * z; hs[i] += a[i];
+      }
+      for (let i = 0; i < C; i++){ let r = L.c[i]; for (let j = 0; j < C; j++) r += L.u[i * C + j] * a[j]; lin[i] += r; }
+      L.wp = (t + 1) & mask;
+    }
+    hh.set(hs, hwp * C);
+    let o = hb;
+    for (let k = 0; k < HK; k++){ const ho = ((hwp - (HK - 1 - k)) & 15) * C; for (let j = 0; j < C; j++) o += hw[k * C + j] * hh[ho + j]; }
+    hwp = (hwp + 1) & 15;
+    y[f] = o * scale;
+    if ((f & 4095) === 4095 && tick) await tick(f / x.length);
+  }
+  return y;
+}
+/* guadagno della cattura in dB (o null se non si riesce) */
+async function capLevel(lite, full, onProg){
+  const C = lite ? 3 : 8, w = lite || full;
+  if (!w) return null;
+  let rf = 16; for (let l = 0; l < 23; l++) rf += (A2K[l] - 1) * A2D[l];
+  const sig = lvSignal(), x = new Float32Array(rf + sig.length); x.set(sig, rf);
+  const yi = await a2Run(C, w, x, async f => { if (onProg) onProg(f); await new Promise(r => setTimeout(r, 0)); });
+  const y = yi.subarray(rf);
+  const g = 10 * Math.log10(kPow(y) / kPow(sig));
+  return isFinite(g) ? g : null;
+}
+
 /* .nam (JSON) -> cattura NMC1 con i pesi A2 Lite e/o Full, cosi' come sono nel file */
 function namToVxn(d, fname){
   if ((d.sample_rate || 48000) !== 48000) throw new Error('capture at ' + d.sample_rate + ' Hz: 48 kHz is required');
@@ -2362,7 +2505,7 @@ function namToVxn(d, fname){
   dv.setUint32(28, /cab/.test(md.gear_type || '') ? 1 : 0, true);
   u8.set(nameBytes(fname.replace(/\.nam$/i, '').trim() || md.name || 'capture'), 32);
   dv.setUint32(96, crc32(new Uint8Array(buf, 128)), true);
-  return { blob: buf, lite: !!lite, full: !!full };
+  return { blob: buf, lite: !!lite, full: !!full, wl: lite, wf: full };
 }
 function parseWav(buf){
   const dv = new DataView(buf), tag = o => String.fromCharCode(dv.getUint8(o), dv.getUint8(o+1), dv.getUint8(o+2), dv.getUint8(o+3));
@@ -2468,6 +2611,11 @@ $('#lfile').onchange = async ev => {
 /* .nam -> pedale (dal file scelto o da TONE3000) */
 async function importNam(text, fname){
       const r = namToVxn(JSON.parse(text), fname);
+      /* v3.38: livello della cattura per il Level match del pedale (intestazione 100..107: "LVL1" + float dB) */
+      try {
+        const g = await capLevel(r.wl, r.wf, f => lstat('Measuring the capture level… ' + Math.round(f * 100) + '%'));
+        if (g != null){ const u8 = new Uint8Array(r.blob), dv = new DataView(r.blob); u8.set([76, 86, 76, 49], 100); dv.setFloat32(104, g, true); }
+      } catch(e) {}
       let sl = CAPS.findIndex(c => !c);
       if (sl < 0){ if (capAct < 0 || !confirm('Storage full: replace the capture in use?')) return lstat('Storage full: delete a capture', 1); sl = capAct; }
       lstat('Sending to the pedal (' + Math.round(r.blob.byteLength / 1024) + ' KB, ' + [r.full ? 'Full' : '', r.lite ? 'Lite' : ''].filter(Boolean).join(' + ') + ')…');

@@ -585,13 +585,50 @@ async function flashData(u8, fname0) {
     const term = { clean() {}, writeLine(d) { console.log(d); }, write(d) {} };
     const esp = new ESPLoader({ transport, baudrate: 921600, romBaudrate: 115200, terminal: term });
     const chip = await esp.main();
+    if (!/ESP32-S3/i.test(chip)) throw new Error('unexpected chip ' + chip + ': nothing written');
+    /* v1.3, come il Flasher: 1) la partizione dell'app Namoid e' dove ci si aspetta e il file ci sta */
+    msg('Checking the partition table…');
+    const pt = await esp.readFlash(0x8000, 0xC00), pdv = new DataView(pt.buffer, pt.byteOffset);
+    let part = null;
+    for (let o = 0; o + 32 <= pt.length; o += 32) {
+      if (pt[o] !== 0xAA || pt[o + 1] !== 0x50) break;
+      const lab = new TextDecoder().decode(pt.subarray(o + 12, o + 28)).replace(/\0.*$/, '');
+      if (pt[o + 2] === 0 && pdv.getUint32(o + 4, true) === 0xA0000) part = { label: lab, size: pdv.getUint32(o + 8, true) };
+    }
+    if (!part) throw new Error('no app partition at 0xA0000 on this pedal: nothing written');
+    if (u8.length > part.size) throw new Error('the firmware (' + Math.round(u8.length / 1024) + ' KB) does not fit the ' + part.label + ' partition (' + Math.round(part.size / 1024) + ' KB): nothing written');
+    /* 2) copia di riserva del firmware attuale (la sua lunghezza si ricava dai segmenti dell'immagine) */
+    msg('Saving a copy of the current firmware…');
+    let curLen = 0;
+    try {
+      const h = await esp.readFlash(0xA0000, 24);
+      if (h[0] === 0xE9) {
+        let off = 24;
+        for (let sg = 0; sg < h[1] && sg < 32; sg++) { const sh = await esp.readFlash(0xA0000 + off, 8); off += 8 + new DataView(sh.buffer, sh.byteOffset).getUint32(4, true); if (off > part.size) { off = 0; break; } }
+        if (off) curLen = ((off + 1 + 15) & ~15) + (h[23] ? 32 : 0);
+      }
+    } catch (e) { curLen = 0; }
+    let bkFile = '';
+    if (curLen > 0 && curLen <= part.size) {
+      const cur = await esp.readFlash(0xA0000, curLen, (pk, got, tot) => { bar(Math.round(40 * got / tot)); msg('Saving a copy of the current firmware… ' + Math.round(100 * got / tot) + '%'); });
+      let cv = '';
+      try { if (new DataView(cur.buffer, cur.byteOffset).getUint32(0x20, true) === 0xABCD5432) { const e0 = cur.subarray(0x30, 0x50), z = e0.indexOf(0); cv = new TextDecoder().decode(z >= 0 ? e0.subarray(0, z) : e0); } } catch (e) {}
+      const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
+      bkFile = await H.fwBackup('namoid_' + (cv || 'previous') + '_backup_' + stamp + '.bin', cur);
+    } else if (!await H.confirm('The current firmware could not be read for a backup copy.', 'Write the new firmware anyway?', 'Write without backup')) throw new Error('cancelled: nothing written');
+    /* 3) scrittura (solo l'area Namoid, mai tutta la memoria) e verifica con l'MD5 calcolato dal pedale */
     msg('Writing to ' + chip + '…');
+    const want = await H.md5(u8);
     await esp.writeFlash({ fileArray: [{ data: u8, address: 0xA0000 }], flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep', eraseAll: false, compress: true,
-      reportProgress: (i, w, t) => { bar(Math.round(100 * w / t)); msg('Writing… ' + Math.round(100 * w / t) + '%'); } });
+      reportProgress: (i, w, t) => { bar(40 + Math.round(55 * w / t)); msg('Writing… ' + Math.round(100 * w / t) + '%'); } });
+    msg('Verifying…');
+    const got = (await esp.flashMd5sum(0xA0000, u8.length)).toLowerCase();
+    if (got !== want) throw new Error('verification failed: the pedal holds different data (MD5 ' + got.slice(0, 8) + '…, expected ' + want.slice(0, 8) + '…). Try again' + (bkFile ? '; the previous firmware is saved in ' + bkFile : ''));
+    if (bkFile) setTimeout(() => toast('Previous firmware saved in Library › Firmware backups'), 4500);
     msg('Restarting the pedal…');
     await esp.after('hard_reset');
     try { await transport.disconnect(); } catch (e) {}
-    bar(100); msg('Done: firmware ' + chk.ver + ' installed.');
+    bar(100); msg('Done: firmware ' + chk.ver + ' installed and verified.');
     toast('Firmware ' + chk.ver + ' installed');
     setTimeout(async () => { try { await L.connect(port); } catch (e) {} }, 3500);
   } catch (e) {
@@ -1209,3 +1246,86 @@ if (frame.contentWindow && frame.contentWindow.__nf) boot();
     acc = 0;
   }, { capture: true, passive: false });
 })();
+
+/* ===================== v1.3: pareggio dei livelli di tutti i preset (via audio USB) =====================
+   Il pedale riceve dal PC un segnale di chitarra di prova (reamp), ogni preset lo suona e il pedale ne misura la
+   sonorita' d'ingresso e d'uscita (pesata K, prima del volume). Il livello di ogni preset si porta alla mediana.
+   Durante la misura le uscite del pedale sono a -60 dB (il volume torna com'era alla fine). */
+async function namoidSink() {
+  const devs = await navigator.mediaDevices.enumerateDevices();
+  const d = devs.find(x => x.kind === 'audiooutput' && /namoid|audita/i.test(x.label));
+  return d ? d.deviceId : null;
+}
+async function playToPedal(sig, sink) {
+  const ac = new AudioContext({ sampleRate: 48000 });
+  try {
+    await ac.setSinkId(sink);
+    const b = ac.createBuffer(2, sig.length, 48000); b.copyToChannel(sig, 0); b.copyToChannel(sig, 1);
+    const src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination);
+    const done = new Promise(r => src.onended = r);
+    src.start(); await done;
+  } finally { await ac.close(); }
+}
+const pv = k => { const p = (ns().PK || {})[k]; return p ? p.v : null; };
+const setK = async (k, v) => F.getj('/api/set?k=' + encodeURIComponent(k) + '&v=' + v);
+function levDlg() {
+  modal('<h3>Match preset levels</h3><p>Every stored preset plays a test guitar part sent from the PC through the USB audio; the pedal measures how loud each one is and sets its <b>Preset level</b> so they all sound equally loud.</p>' +
+    '<ul class="small"><li>The pedal must be connected with USB and show up in Windows as <b>Namoid Audio</b>.</li><li>Set the Windows volume of <b>Namoid Audio</b> to <b>100</b> (Sound settings), otherwise drives and amps get a weaker signal.</li><li>During the measurement the pedal outputs are turned down to −60 dB; the volume comes back afterwards.</li><li>About 8 seconds per preset. The presets are saved with their new level.</li></ul>' +
+    '<div id="levst" class="small" style="min-height:1.4em"></div><div id="levres"></div><div class="erow"><button class="btn" data-c>Close</button><button class="btn pri" id="levgo">Start</button></div>');
+  const box = $('#mbox');
+  box.querySelector('[data-c]').onclick = () => { levStop = true; closeModal(); };
+  box.querySelector('#levgo').onclick = () => levRun().catch(e => { $('#levst').textContent = 'Stopped: ' + e.message; });
+}
+let levStop = false;
+async function levRun() {
+  const st = t => { const e = $('#levst'); if (e) e.innerHTML = t; };
+  const go = $('#levgo'); if (go) go.disabled = true;
+  levStop = false;
+  if (L.state !== 'on') throw new Error('connect the pedal first');
+  if (!F.lvSignal) throw new Error('this Studio build cannot make the test signal');
+  const sink = await namoidSink();
+  if (!sink) throw new Error('Namoid Audio not found among the Windows audio outputs: connect the USB cable and check the pedal USB audio is on');
+  const lm = await F.getj('/api/lmeter').catch(() => null);
+  if (!lm || lm.run == null) throw new Error('the pedal firmware does not measure loudness yet: update it to v56a or later');
+  const ps = await F.getj('/api/presets'), slots = ps.slots || [], cur = ps.cur;
+  const list = slots.map((n, i) => n ? { i, name: typeof n === 'string' ? n : (n.n || n.name || ('Preset ' + (i + 1))) } : null).filter(Boolean);
+  if (!list.length) throw new Error('no stored presets');
+  const sig = F.lvSignal(), expIn = 10 * Math.log10(F.kPow(sig));
+  const keep = { vol: pv('out.vol'), reamp: pv('usb.reamp'), ret: pv('usb.ret'), src: pv('usb.src') };
+  const res = [];
+  try {
+    await setK('out.vol', -60); await setK('usb.ret', 0); await setK('usb.src', 0); await setK('usb.reamp', 1);
+    for (const [n, p] of list.entries()) {
+      if (levStop) throw new Error('cancelled');
+      st('Measuring <b>' + esc(p.name) + '</b> (' + (n + 1) + ' of ' + list.length + ')…');
+      await F.getj('/api/pload?s=' + p.i); await sleep(2500);
+      await F.getj('/api/lmeter?start=1');
+      await playToPedal(sig, sink); await sleep(300);
+      const d = await F.getj('/api/lmeter?stop=1');
+      if (n === 0 && d.in < expIn - 3) throw new Error('the test signal arrives ' + (expIn - d.in).toFixed(0) + ' dB too weak: set the Windows volume of Namoid Audio to 100 and try again');
+      res.push({ ...p, gain: d.out > -100 ? d.gain : null, lvl0: pv('p.lvl') ?? 0 });
+    }
+    const g = res.filter(r => r.gain != null).map(r => r.gain).sort((a, b) => a - b);
+    if (!g.length) throw new Error('nothing measured (Dual DI presets are skipped)');
+    const target = g.length % 2 ? g[(g.length - 1) / 2] : 0.5 * (g[g.length / 2 - 1] + g[g.length / 2]);
+    for (const r of res) {
+      if (levStop) throw new Error('cancelled');
+      if (r.gain == null) continue;
+      r.lvl = Math.max(-24, Math.min(12, Math.round((target - r.gain) * 2) / 2));
+      st('Saving <b>' + esc(r.name) + '</b>…');
+      await F.getj('/api/pload?s=' + r.i); await sleep(1200);
+      await setK('p.lvl', r.lvl); await sleep(200);
+      await F.getj('/api/psave?s=' + r.i + '&n=' + encodeURIComponent(r.name.slice(0, 15)));
+    }
+    st('Done: all presets now play about as loud as each other.');
+  } finally {
+    try { await setK('usb.reamp', keep.reamp ?? 0); await setK('usb.ret', keep.ret ?? 50); await setK('usb.src', keep.src ?? 0); } catch (e) {}
+    try { if (cur != null && cur >= 0) { await F.getj('/api/pload?s=' + cur); await sleep(800); } } catch (e) {}
+    try { if (keep.vol != null) await setK('out.vol', keep.vol); } catch (e) {}
+    const box = $('#levres');
+    if (box && res.length) box.innerHTML = '<table class="dtab"><tr><td><b>Preset</b></td><td><b>Measured</b></td><td><b>Level</b></td></tr>' + res.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + (r.gain == null ? '–' : (r.gain >= 0 ? '+' : '') + r.gain.toFixed(1) + ' dB') + '</td><td>' + (r.lvl == null ? 'unchanged' : (r.lvl0 ?? 0).toFixed(1) + ' → <b>' + r.lvl.toFixed(1) + ' dB</b>') + '</td></tr>').join('') + '</table>';
+    if (go) go.disabled = false;
+    try { await M.reload(); } catch (e) {}
+  }
+}
+$('#blev').onclick = levDlg;

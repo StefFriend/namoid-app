@@ -33,6 +33,9 @@
     'drv:Zendrive':     { sh: 'tall', fin: 'brushed', c: '#d7c7a3', c2: '#9c8a62', ink: '#3a2a10', kn: 'cream', lay: 'grid', deco: 'circles', font: 'serif', lamp: 'led', lc: '#7dff6b' },
     'drv:HM-2':         { sh: 'slab', fin: 'crackle', c: '#141414', c2: '#2a2a2a', ink: '#e7e7e7', kn: 'skirt', lay: 'grid', deco: 'spikes', font: 'stencil', lamp: 'led', lc: '#ff1e1e' },
     'drv:Fuzz Factory': { sh: 'big', fin: 'sparkle', c: '#b5552a', c2: '#6b2b10', ink: '#fff2c4', kn: 'jewel', lay: 'arc', deco: 'circuit', font: 'mono', lamp: 'jewel', lc: '#ffd23f' },
+    /* v56a (disegni originali) */
+    'drv:Metal Zone':   { sh: 'wedge', fin: 'brushed', c: '#3a3d42', c2: '#c2410c', ink: '#ffedd5', kn: 'skirt', lay: 'grid', deco: 'spikes', font: 'stencil', lamp: 'led', lc: '#ff6a00' },
+    'drv:Bass Driver':  { sh: 'wide', fin: 'hammer', c: '#1e3a5f', c2: '#0f1f33', ink: '#e0f2fe', kn: 'alu', lay: 'grid', deco: 'stripe', font: 'cond', lamp: 'led', lc: '#38bdf8' },
     /* ---------- modulazione ---------- */
     'mod:Tremolo':      { sh: 'std', fin: 'wood', c: '#6e4426', c2: '#3c2412', ink: '#f6e2c3', kn: 'chicken', lay: 'row', deco: 'waves', font: 'script', lamp: 'jewel', lc: '#ff7a2b' },
     'mod:Small Clone':  { sh: 'tall', fin: 'paint', c: '#2ab7a9', c2: '#127166', ink: '#062b27', kn: 'dome', lay: 'tri', deco: 'bubbles', font: 'wide', lamp: 'led', lc: '#ff4b4b' },
@@ -52,6 +55,7 @@
     'filt:Wah':         { sh: 'treadle', fin: 'hammer', c: '#2b2b2b', c2: '#141414', ink: '#e6e6e6', kn: 'none', deco: 'grip', font: 'cond', lamp: 'led', lc: '#ff3b2f' },
     'filt:Freeze':      { sh: 'tall', fin: 'paint', c: '#bfe6ff', c2: '#6fb2e0', ink: '#0b2a44', kn: 'dome', lay: 'tri', deco: 'flake', font: 'wide', lamp: 'led', lc: '#3fa9ff' },
     'filt:Octave':      { sh: 'std', fin: 'anod', c: '#5b3cc4', c2: '#2c1870', ink: '#efe8ff', kn: 'bar', lay: 'row', deco: 'octaves', font: 'mono', lamp: 'led', lc: '#b8ff3f' },
+    'filt:Capo':        { sh: 'mini', fin: 'chrome', c: '#cbd5e1', c2: '#64748b', ink: '#0f172a', kn: 'flat', lay: 'row', deco: 'keys', font: 'cond', lamp: 'led', lc: '#22c55e' },
     /* ---------- dinamica ---------- */
     'comp:FET Comp':    { sh: 'wide', fin: 'matte', c: '#1d2a3a', c2: '#0e1520', ink: '#e8eef6', kn: 'skirt', lay: 'grid', deco: 'meter', font: 'grotesk', lamp: 'bar', lc: '#ff3b2f' },
     /* ---------- modulazione (resto) ---------- */
@@ -72,6 +76,7 @@
     'mod:12-String':     { sh: 'tall', fin: 'wood', c: '#c49a5c', c2: '#7f5a33', ink: '#2a1a08', kn: 'cream', lay: 'row', deco: 'rosette', font: 'serif', lamp: 'led', lc: '#ff7a2b' },
     'mod:Detune':        { sh: 'mini', fin: 'brushed', c: '#7a8aa0', c2: '#4a5566', ink: '#f2f6ff', kn: 'dome', lay: 'row', deco: 'octaves', font: 'wide', lamp: 'led', lc: '#ff4fd8' },
     'mod:Pitch':         { sh: 'std', fin: 'matte', c: '#3b2d6e', c2: '#1d1638', ink: '#d9ccff', kn: 'bar', lay: 'row', deco: 'octaves', font: 'mono', lamp: 'bar', lc: '#b98cff' },
+    'mod:Harmonizer':    { sh: 'tall', fin: 'anod', c: '#0f766e', c2: '#073b37', ink: '#ccfbf1', kn: 'jewel', lay: 'tri', deco: 'keys', font: 'cond', lamp: 'jewel', lc: '#5eead4' },
     /* ---------- delay (resto) ---------- */
     'dly:Digital':       { sh: 'std', fin: 'matte', c: '#1f4f6b', c2: '#0e2636', ink: '#d6f2ff', kn: 'bar', lay: 'tri', deco: 'grid', font: 'mono', lamp: 'led', lc: '#4fd1ff' },
     'dly:Tape':          { sh: 'wide', fin: 'hammer', c: '#8a3b2a', c2: '#4a1c12', ink: '#f8e6c9', kn: 'chicken', lay: 'grid', deco: 'reels', font: 'slab', lamp: 'jewel', lc: '#ffb020' },
@@ -91,6 +96,7 @@
     'rev:Freeze':        { sh: 'std', fin: 'chrome', c: '#cfe6f7', c2: '#7fa6c4', ink: '#0d2236', kn: 'alu', lay: 'grid', deco: 'flake', font: 'wide', lamp: 'bar', lc: '#3fa9ff' },
     'rev:Bloom':         { sh: 'arch', fin: 'paint', c: '#d65f8f', c2: '#7a2048', ink: '#fff0f6', kn: 'cream', lay: 'grid', deco: 'flower', font: 'script', lamp: 'jewel', lc: '#fff07a' },
     'rev:Gated':         { sh: 'slab', fin: 'matte', c: '#151515', c2: '#000000', ink: '#ff3bb0', kn: 'bar', lay: 'grid', deco: 'steps', font: 'stencil', lamp: 'bar', lc: '#ff3bb0' },
+    'rev:Reverse':       { sh: 'arch', fin: 'sparkle', c: '#4c1d95', c2: '#1e0b45', ink: '#ede9fe', kn: 'dome', lay: 'arc', deco: 'swell', font: 'mono', lamp: 'led', lc: '#c084fc' },
     'rev:Chorale':       { sh: 'arch', fin: 'paint', c: '#f2e6c9', c2: '#c4b083', ink: '#3a2a10', kn: 'cream', lay: 'grid', deco: 'pipes', font: 'serif', lamp: 'jewel', lc: '#ffb020' },
     'rev:Swell':         { sh: 'wide', fin: 'anod', c: '#3e8fc4', c2: '#18466a', ink: '#eaf6ff', kn: 'dome', lay: 'grid', deco: 'swell', font: 'wide', lamp: 'bar', lc: '#ffffff' },
     'rev:Reflections':   { sh: 'wide', fin: 'chrome', c: '#d9dde3', c2: '#8a929c', ink: '#161b22', kn: 'skirt', lay: 'row', deco: 'facets', font: 'grotesk', lamp: 'bar', lc: '#ff7a2b' },
