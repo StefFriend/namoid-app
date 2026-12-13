@@ -182,6 +182,24 @@ function bindSkinKnobs() {
     if (q) { ktip(ev.clientX, ev.clientY, q.l + '  ' + fmtv(q)); clearTimeout(L.__kt); L.__kt = setTimeout(() => { ktip(0, 0, null); lastEd = ''; render(); }, 900); }
   }, { capture: true, passive: false });
 }
+function bindPed(e) {
+  e.querySelectorAll('.pkn[data-ki]').forEach(g => { const p = skinParams(e.dataset.b)[+g.dataset.ki]; if (p) { const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = p.l + ': ' + fmtv(p) + ' (drag or scroll)'; g.appendChild(t); } });
+  e.onclick = ev => { if (ev.target.closest('.fsw') || Date.now() - dndJust < 300) return; sel = e.dataset.b; lastEd = ''; render(); };
+  e.onpointerdown = ev => dndStart(ev, e);
+  e.querySelectorAll('.fsw').forEach(f => f.onclick = () => { const b = f.dataset.f, o = F.isOn(b); F.setv(b + '.on', o ? 0 : 1); });
+}
+function patchBoard(h) {
+  const L = $('#lanes'), T = document.createElement('div');
+  T.innerHTML = h;
+  const nw = [...T.querySelectorAll('.ped')], old = [...L.querySelectorAll('.ped')];
+  if (nw.length !== old.length || nw.some((e, i) => e.dataset.b !== old[i].dataset.b)) return false;
+  const strip = root => { const c = root.cloneNode(true); c.querySelectorAll('.ped').forEach(e => e.replaceWith(document.createComment('p'))); return c.innerHTML; };
+  const cur = document.createElement('div'); cur.innerHTML = lastBoard;
+  if (strip(T) !== strip(cur)) return false;                 // e' cambiato altro (cavi, corsie, pulsanti): si ricostruisce
+  const ref = [...cur.querySelectorAll('.ped')];
+  nw.forEach((e, i) => { if (e.outerHTML !== ref[i].outerHTML) { const c = e.cloneNode(true); old[i].replaceWith(c); bindPed(c); } });
+  return true;
+}
 function renderBoard(s, on) {
   if (kdrag) return;                                         // si sta girando una manopola del pedale
   if (!on) { if (lastBoard) { $('#lanes').innerHTML = ''; $('#cables').innerHTML = ''; lastBoard = ''; } return; }
@@ -227,6 +245,9 @@ function renderBoard(s, on) {
       '<button class="addp" id="addp">' + svgI('M12 5v14M5 12h14') + '<span>Add block</span></button><div class="io" title="Output"><i></i></div></div>';
   }
   if (h === lastBoard) return;
+  /* v1.3.4: stessa catena, cambia solo qualche pedale (una manopola, acceso/spento): si sostituiscono solo quelli.
+     Ricostruire tutto il quadro a ogni cambio lo faceva "muovere" come se ci passassero sopra delle finestre. */
+  if (lastBoard && patchBoard(h)) { lastBoard = h; return; }
   lastBoard = h;
   $('#lanes').innerHTML = h;
   bindSkinKnobs();
