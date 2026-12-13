@@ -36,6 +36,7 @@ jobs:
           name: Namoid-Studio
           path: |
             desktop/dist/*.exe
+          retention-days: 1
       - name: Pubblica come release "studio"
         if: github.ref == 'refs/heads/main'
         env:
