@@ -18,7 +18,7 @@ window.__nf = { bparams, onP, isOn, modelP, hasBlk, inChain, chainParts, setv, s
 })();
 /* Studio: elenco dei blocchi da aggiungere (stesse regole del pannello "Add block" dell'app) e aggiunta in un punto */
 window.__addList = lane => {
-  const ok = b => !(lane && b === 'amp2');
+  const ok = b => !(lane && b === 'amp2') && !DDI_ONLY.includes(b);
   const all = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b) && ok(b));
   return ADD_CATS.map(([k, n, bs]) => {
     const fams = [...new Set(bs.filter(b => hasBlk(b) && !b.startsWith('stu') && ok(b)).map(famOf))];

@@ -263,6 +263,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .ab .t{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
 .ab .t svg{width:24px;height:24px}
 .ab b{font-family:'Space Grotesk';font-size:15px}
+.ab.nodsp{opacity:.45}
 .ab[disabled]{opacity:.38;filter:grayscale(1)}
 .tsplit{display:grid;grid-template-rows:1fr 1fr;gap:14px;width:100%;flex:1}.tsplit.hid,.tuner.split .gauge,.tuner.split .tnote,.tuner.split #tcents,.tuner.split #thz,.tuner.split #tstr,.tuner.split #tin2{display:none}
 .tpan{background:var(--s2);border:1px solid var(--line);border-radius:22px;padding:14px 18px;display:flex;flex-direction:column;justify-content:center;gap:10px}
@@ -944,23 +945,27 @@ const BLK = {
   amp2: {ab: 'AMP', c: 'amp', i: 'amp', name: 'Amp', d: 'A second NAM amp: beside the first (two paths, stereo) or after it.'},
   inz2: {ab: 'INPUT Z', c: 'aco', i: 'inz', name: 'Input Z', d: 'Dual DI, channel 2: input impedance for the instrument on IN2.'},
   gate2: {ab: 'GATE', c: 'dyn', i: 'gate', name: 'Noise gate', d: 'A second gate: for example the Noise gate before the amp and the Hiss reducer (its starting model) after it. In Dual DI it is the gate of channel 2.'},
-  eq2: {ab: 'EQ', c: 'eq', i: 'eq', name: 'EQ', d: 'Dual DI, channel 2: parametric or graphic EQ.'},
-  rev2: {ab: 'REV', c: 'rev', i: 'rev', name: 'Reverb', d: 'Dual DI, channel 2: reverb.'},
+  eq2: {ab: 'EQ', c: 'eq', i: 'eq', name: 'EQ', d: 'A second EQ, for example one before the amp and one at the end. In Dual DI it is the EQ of channel 2.'},
+  rev2: {ab: 'REV', c: 'rev', i: 'rev', name: 'Reverb', d: 'A second reverb, after or beside the first (for example a spring into a hall). In Dual DI it is the reverb of channel 2.'},
+  filt2: {ab: 'FILTER', c: 'flt', i: 'filt', name: 'Filter', d: 'A second filter: for example a wah and an octave, or a filter before and one after the amp.'},
+  vol2: {ab: 'VOLUME', c: 'vol', i: 'vol', name: 'Volume', d: 'A second volume block: for example a swell before the drive and a volume pedal at the end.'},
   camp: {ab: 'CLASSIC', c: 'amp', i: 'amp', name: 'Classic Amp', d: 'A tube amp without NAM: no added hiss and very light on the processor. Blackface, Plexi, AC30, Hiwatt, Tweed or High Gain; Stack and Power mix them. Switch the NAM amp off and use this in its place, with a Cab sim or an IR after it.'},
   camp2: {ab: 'CLASSIC', c: 'amp', i: 'amp', name: 'Classic Amp', d: 'A second Classic Amp: after the first, or on the other path for stereo.'}
 };
 /* Dual DI (firmware v54m): due strumenti separati, IN1 -> canale 1 -> OUT1, IN2 -> canale 2 -> OUT2 (o mix) */
 const DDI_ONLY = ['inz2', 'eq2', 'rev2'];     /* Gate 2 c'e' anche nella catena normale (firmware v54n) */
+/* v3.41: dal firmware v56d (che ha Filter 2) EQ 2 e Reverb 2 si usano anche nella catena normale: solo Input Z 2 resta di Dual DI */
+function syncDdiOnly(){ const v = hasBlk('filt2') ? ['inz2'] : ['inz2', 'eq2', 'rev2']; DDI_ONLY.length = 0; DDI_ONLY.push(...v); }
 const DDI_CH = [['inz', 'gate', 'acou', 'comp', 'eq', 'rev'], ['inz2', 'gate2', 'acou2', 'comp2', 'eq2', 'rev2']];
 const ddiOn = () => !!(PK['ddi'] && PK['ddi'].v > 0.5);
 const fsOn = b => !!(PK[b + '.fs'] && PK[b + '.fs'].v > 0.5);
 const isCabSim = b => { const m = PK[b + '.model']; return !!(m && Math.round(m.v) === 1); };   /* Cab IR: modello 1 = Cab sim (firmware v55a) */
 const PK_AC = 8;          /* Pickup sim: i primi 8 modelli sono acustiche */
 const STU_GRP = [['Spaces', 0, 6], ['Combined', 6, 9], ['Modulation', 9, 12], ['Dynamics', 12, 14], ['Saturation', 14, 17]];
-const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'amp2', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'eq', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev'];
+const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'filt2', 'drv', 'drv2', 'amp', 'amp2', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'eq', 'eq2', 'mod', 'mod2', 'vol', 'vol2', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'rev2'];
 let ORD = [], PAIRS = [], LV = -1;
 /* ordine di partenza: solo i blocchi che il firmware ha (Acoustic dalla v48f) */
-const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'drv', 'drv2', 'amp', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'mod', 'mod2', 'vol', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
+const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'filt2', 'drv', 'drv2', 'amp', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'mod', 'mod2', 'vol', 'vol2', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
 const defOrd = () => DEF_ALL.filter(b => b === 'amp' || hasBlk(b));
 const noAmp2 = o => o.filter(b => b !== 'amp2');
 /* Input Z resta sempre in testa: il firmware la rimette lui, l'app non la sposta */
@@ -1840,8 +1845,8 @@ function addWhere(){
 }
 /* v3.22: prima il tipo, poi il blocco */
 const ADD_CATS = [['inp', 'Input & guitar', ['inz', 'acou', 'acou2']], ['dyn', 'Dynamics', ['gate', 'gate2', 'comp', 'comp2']], ['drv', 'Drive', ['drv', 'drv2']],
-  ['amp', 'Amp', ['amp', 'amp2', 'camp', 'camp2']], ['cab', 'Cab', ['ir', 'ir2']], ['eq', 'EQ & filter', ['eq', 'filt']], ['mod', 'Modulation', ['mod', 'mod2']],
-  ['dly', 'Delay', ['dly', 'dly2']], ['rev', 'Reverb', ['rev', 'rev2']], ['utl', 'Utility', ['vol']]];
+  ['amp', 'Amp', ['amp', 'amp2', 'camp', 'camp2']], ['cab', 'Cab', ['ir', 'ir2']], ['eq', 'EQ & filter', ['eq', 'eq2', 'filt', 'filt2']], ['mod', 'Modulation', ['mod', 'mod2']],
+  ['dly', 'Delay', ['dly', 'dly2']], ['rev', 'Reverb', ['rev', 'rev2']], ['utl', 'Utility', ['vol', 'vol2']]];
 const catOf = b => { const c = ADD_CATS.find(x => x[2].includes(b)); return c ? c[0] : 'utl'; };
 /* v3.27: un blocco e il suo doppio sono la stessa voce ("Drive"): disponibile se uno dei due e' libero, grigia se no */
 const famOf = b => b === 'camp2' ? 'camp' : b.replace(/2$/, '');
@@ -1885,18 +1890,20 @@ async function pickModel(b, kind, i){
 }
 const stuName = i => { const m = PK['stu.model'], nn = m && (m.n || m.names); return nn && nn[i] ? nn[i] : 'Studio ' + (i + 1); };
 const stuFree = () => ['stu', 'stu2'].find(b => hasBlk(b) && !inChain(b));
-/* v3.40: un secondo blocco della stessa famiglia nella catena normale e' un blocco Studio (*): Add block lo offre in ogni
-   tipo che ha algoritmi Studio (es. un secondo riverbero quando Reverb e' gia' nella catena), se uno dei due blocchi Studio e' libero */
+/* v3.40: un blocco in piu' della stessa famiglia come blocco Studio (*): Add block lo offre nei tipi che hanno algoritmi Studio,
+   se uno dei due blocchi Studio e' libero */
 function stuAddItems(bs){
   if (ddiOn() || !stuFree() || !PK['stu.model'] || !PK['stu.model'].n) return [];
-  return [...new Set(bs.filter(b => BLK[b] && !b.startsWith('stu')).map(famOf))].filter(f => STU_FAM.includes(f)).map(f => {
+  /* v3.41: solo quando i due blocchi normali del tipo sono gia' nella catena (il terzo, o il secondo sui firmware vecchi) */
+  const freeN = f => bs.some(b => famOf(b) === f && hasBlk(b) && !inChain(b) && !DDI_ONLY.includes(b) && !b.startsWith('stu'));
+  return [...new Set(bs.filter(b => BLK[b] && !b.startsWith('stu')).map(famOf))].filter(f => STU_FAM.includes(f) && !freeN(f)).map(f => {
     const ix = STU_FAM.map((x, i) => x === f ? i : -1).filter(i => i >= 0), names = ix.map(i => PK['stu.model'].n[i]).filter(Boolean);
     return { b: 'stu:' + ix[0], stu: ix[0], fam: f, free: true, name: BLK[f].name + ' *',
              d: 'Studio quality' + (bs.some(b => famOf(b) === f && hasBlk(b) && inChain(b)) ? ', one more ' + BLK[f].name.toLowerCase() : '') + ': ' + names.join(', ') + '. Uses more of the processor (at most two in a preset).' };
   });
 }
 function renderAdd(){
-  const a = addCtx, ok = b => !(a.lane && b === 'amp2');
+  const a = addCtx, ok = b => !(a.lane && b === 'amp2') && !DDI_ONLY.includes(b);
   const all = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b) && ok(b));
   if (!a.cat) {
     $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><div class="tx"><b>Add block</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
@@ -1939,10 +1946,33 @@ function renderAdd(){
     abTap = { b, t }; renderAdd();
   });
   $('#adogo').onclick = doAdd;
+  paintAddDsp($('#ain'), '.ab', x => { if (addCtx.sel !== x) return; const g = $('#adogo'); if (g) { g.disabled = true; g.textContent = 'Not enough processor for ' + selName; } });
   if (selB && !isStu(selB)) costOf(selB).then(d => {
     const pm = PK[selB + '.model'], row = $('#ain').querySelector('.row .sp'); if (!d || !row || addCtx.sel !== a.sel) return;
     const v = d.m[pm ? Math.round(pm.v) : 0]; if (v == null) return;
     row.innerHTML = 'Double-tap a block to add it right away. Processor now ' + d.now + '% → about <b class="cst ' + costCls(v, d.cap) + '">' + v + '%</b> with ' + esc(selName) + (v > d.cap ? ': over the limit, the pedal will lighten other blocks or leave it off.' : '.');
+  });
+}
+/* v3.41: un blocco che il processore non regge (con il suo modello attuale, o il primo algoritmo Studio) e' grigio e non si
+   aggiunge. Stima del pedale (/api/cost, firmware v55t+): con i firmware vecchi resta tutto aggiungibile come prima */
+function addTarget(x){
+  if ((x || '').startsWith('stu:')) { const sb = stuFree(); return sb ? { b: sb, mi: +x.slice(4) } : null; }
+  if (!x || /^amp2?$/.test(x) || !hasBlk(x)) return null;
+  const pm = PK[x + '.model']; return { b: x, mi: pm ? Math.round(pm.v) : 0 };
+}
+async function dspFits(x){
+  const t = addTarget(x); if (!t) return null;
+  const d = await costOf(t.b); if (!d || !Array.isArray(d.m) || d.m[t.mi] == null) return null;
+  return { ok: d.m[t.mi] <= d.cap, v: d.m[t.mi], cap: d.cap };
+}
+function paintAddDsp(root, sel, onOff){
+  root.querySelectorAll(sel + ':not([disabled])').forEach(async e => {
+    const x = e.dataset.b || e.dataset.ab, r = await dspFits(x);
+    if (!r || r.ok || !e.isConnected) return;
+    e.disabled = true; e.classList.add('nodsp');
+    e.title = 'Processor would be about ' + r.v + '% (limit ' + r.cap + '%)';
+    const sp = e.querySelector('span:last-child'); if (sp) sp.textContent = 'Not enough processor now: about ' + r.v + '% (limit ' + r.cap + '%). Turn off or lighten another block to add it.';
+    if (onOff) onOff(x);
   });
 }
 function closeAdd(){ $('#asheet').classList.add('hid'); }
@@ -2049,7 +2079,7 @@ function renderEditor(){
     const isBassAmp = isBassAmp0 || isHiFi;
     if (isBassAmp0) h += '<span class="note">Bass Amp: Voice is the amp (tube flip-top, big tube head, tweed, solid state, class D); Stack picks the tone circuit on its own, so you can mix them. Mid Freq works with the Baxandall and Tube 300W stacks. Blend mixes the clean signal back in to keep the low end. Cab: the speaker is built in (DI = none): leave the Cab block off.</span>';
     if (!isAcAmp && !isBassAmp && (b === 'camp' || b === 'camp2') && PK[b + '.stk'] && Math.round(PK[b + '.stk'].v) === 2) h += '<span class="note">With the Vox stack, Middle does nothing (as on a real AC30).</span>';
-    if ((b === 'filt') && mp && mp.n[Math.round(mp.v)] === 'Slack') h += '<span class="note">Slack: each note starts slightly sharp and settles, like a looser string (up to 40 cents, more when you pick harder). Glide: how long it takes to settle. Soft: a gentler attack. Body: more fundamental, less sparkle. Sens: how hard a pick counts as a full one. Put it first in the chain, before drives and amp. Adds 1-4 ms of delay.</span>';
+    if ((b === 'filt' || b === 'filt2') && mp && mp.n[Math.round(mp.v)] === 'Slack') h += '<span class="note">Slack: each note starts slightly sharp and settles, like a looser string (up to 40 cents, more when you pick harder). Glide: how long it takes to settle. Soft: a gentler attack. Body: more fundamental, less sparkle. Sens: how hard a pick counts as a full one. Put it first in the chain, before drives and amp. Adds 1-4 ms of delay.</span>';
     if (!isAcAmp && !isBassAmp && (b === 'camp' || b === 'camp2')) h += '<span class="note">Sag: how much the power supply gives way when you dig in. Touch: how much the amp reacts to your picking. Volume 4 on Blackface is right at the edge of breakup with a normal guitar.</span>';
     const NEWN = {
       'Timmy': 'Timmy: a transparent overdrive. Little gain, no mid hump (unlike the TS and the Klon): it pushes the amp without changing its voice. Bass cut trims the lows before the clipping (tighter), Treble cuts the highs after it.',
@@ -2088,7 +2118,7 @@ function renderEditor(){
       'FET Comp': 'FET Comp: a very fast compressor (1176 / Cali76 style). Input drives into the compression, Output sets the level, Attack and Release go from 1 to 7 like on the original (7 = fastest), Ratio "All" is the famous all-buttons mode. Mix blends in the dry signal (parallel compression).',
       'Width': 'Width: widens the stereo image. On a mono signal it creates the sides with a short delay (Delay); on a stereo signal it scales the sides. Bass Mono keeps the lows in the centre below the chosen frequency.'
     };
-    if (/^(mod|mod2|rev|rev2|drv|drv2|dly|dly2|filt|comp|comp2|eq|eq2)$/.test(b) && mp) {
+    if (/^(mod|mod2|rev|rev2|drv|drv2|dly|dly2|filt|filt2|comp|comp2|eq|eq2|vol|vol2)$/.test(b) && mp) {
       const nm0 = mp.n[Math.round(mp.v)], nt = NEWN[b.replace(/2$/, '') + ':' + nm0] || NEWN[nm0];
       if (nt) h += '<span class="note">' + esc(nt) + '</span>';
     }
@@ -3123,7 +3153,7 @@ function refresh(){
   if (!$('#psheet').classList.contains('hid')) renderPsheet();
 }
 async function reload(){
-  try { const d = await getj('/api/params'); G = d.groups; P = d.params; PK = {}; P.forEach(p => PK[p.k] = p); syncStu();
+  try { const d = await getj('/api/params'); G = d.groups; P = d.params; PK = {}; P.forEach(p => PK[p.k] = p); syncDdiOnly(); syncStu();
     ORD = Array.isArray(d.order) ? d.order : []; PAIRS = Array.isArray(d.pairs) ? d.pairs : []; if (d.lv !== undefined) LV = d.lv;
     refresh(); if (edB && !dragging) renderEditor(); } catch(e) {}
 }

@@ -12,7 +12,7 @@ let sel = null, tab = 'presets', rq = 0, lastBoard = '', lastEd = '', lastSide =
 
 /* colore di ogni famiglia di blocchi */
 const FAMC = { drv: 'drv', drv2: 'drv', amp: 'amp', amp2: 'amp', camp: 'camp', camp2: 'camp', mod: 'mod', mod2: 'mod', dly: 'dly', dly2: 'dly', rev: 'rev', rev2: 'rev',
-  comp: 'comp', comp2: 'comp', eq: 'eq', eq2: 'eq', filt: 'filt', gate: 'gate', gate2: 'gate', acou: 'acou', acou2: 'acou', ir: 'ir', ir2: 'ir', vol: 'vol', stu: 'stu', stu2: 'stu', inz: 'inz', inz2: 'inz' };
+  comp: 'comp', comp2: 'comp', eq: 'eq', eq2: 'eq', filt: 'filt', filt2: 'filt', gate: 'gate', gate2: 'gate', acou: 'acou', acou2: 'acou', ir: 'ir', ir2: 'ir', vol: 'vol', vol2: 'vol', stu: 'stu', stu2: 'stu', inz: 'inz', inz2: 'inz' };
 const colOf = b => { let f = b; try { if (F.isStu && F.isStu(b)) f = F.famKey(b); } catch (e) {} return 'var(--c-' + (FAMC[f] || 'vol') + ')'; };
 
 /* ---------------- avvio ---------------- */
@@ -870,7 +870,9 @@ function openAddPanel(pos) {
     '</div><p class="eng" style="text-transform:none;letter-spacing:.02em;margin-top:10px">★ studio quality: a richer algorithm, and the way to have one more of a type (a second reverb, a third delay). At most two in a preset; each block also offers them among its models. DSP now ' + esc(s.S && s.S.dsp != null ? s.S.dsp + '%' : '–') + '.</p><div class="erow"><button class="btn" data-c>Cancel</button></div>');
   $('#mbox').classList.add('wide');
   $('#mbox').querySelector('[data-c]').onclick = closeModal;
+  try { M.paintAddDsp && M.paintAddDsp($('#mbox'), '.aitem'); } catch (e) {}     // v1.3.3: grigio se il processore non lo regge
   $('#mbox').querySelectorAll('[data-ab]').forEach(e => e.onclick = async () => {
+    if (e.disabled) return;
     const b = e.dataset.ab, it = cats.reduce((a, c) => a.concat(c.items), []).find(x => x.b === b); closeModal(); toast('Adding ' + ((it && it.name) || (BLK[b] || {}).name || b) + '…');
     const nb = await M.__doAdd(pos.after, pos.lane, pos.before, b);
     sel = nb || b; lastEd = ''; render();
