@@ -33,6 +33,14 @@
     'drv:Zendrive':     { sh: 'tall', fin: 'brushed', c: '#d7c7a3', c2: '#9c8a62', ink: '#3a2a10', kn: 'cream', lay: 'grid', deco: 'circles', font: 'serif', lamp: 'led', lc: '#7dff6b' },
     'drv:HM-2':         { sh: 'slab', fin: 'crackle', c: '#141414', c2: '#2a2a2a', ink: '#e7e7e7', kn: 'skirt', lay: 'grid', deco: 'spikes', font: 'stencil', lamp: 'led', lc: '#ff1e1e' },
     'drv:Fuzz Factory': { sh: 'big', fin: 'sparkle', c: '#b5552a', c2: '#6b2b10', ink: '#fff2c4', kn: 'jewel', lay: 'arc', deco: 'circuit', font: 'mono', lamp: 'jewel', lc: '#ffd23f' },
+    /* v56b (disegni originali) */
+    'drv:Timmy':        { sh: 'mini', fin: 'hammer', c: '#5f7a63', c2: '#2f4233', ink: '#f1f5ef', kn: 'cream', lay: 'row', deco: 'stripe', font: 'cond', lamp: 'led', lc: '#facc15' },
+    'drv:FZ-1 Fuzz':    { sh: 'wedge', fin: 'crackle', c: '#7c4a1e', c2: '#3b220c', ink: '#fde68a', kn: 'cream', lay: 'row', deco: 'circuit', font: 'stencil', lamp: 'jewel', lc: '#f59e0b' },
+    'mod:Barberpole':   { sh: 'tall', fin: 'split', c: '#dc2626', c2: '#f5f5f4', ink: '#111827', kn: 'dome', lay: 'arc', deco: 'curve', font: 'cond', lamp: 'led', lc: '#60a5fa' },
+    'stu:TZ Flanger':   { sh: 'slab', fin: 'brushed', c: '#52525b', c2: '#18181b', ink: '#e4e4e7', kn: 'alu', lay: 'grid', deco: 'width', font: 'mono', lamp: 'bar', lc: '#a3e635' },
+    'filt:Stutter':     { sh: 'std', fin: 'matte', c: '#111827', c2: '#030712', ink: '#f472b6', kn: 'flat', lay: 'grid', deco: 'pixels', font: 'mono', lamp: 'bar', lc: '#f472b6' },
+    'eq:Tilt EQ':       { sh: 'mini', fin: 'anod', c: '#334155', c2: '#0f172a', ink: '#e2e8f0', kn: 'bar', lay: 'row', deco: 'curve', font: 'cond', lamp: 'led', lc: '#38bdf8' },
+    'eq:Enhancer':      { sh: 'std', fin: 'sparkle', c: '#b45309', c2: '#451a03', ink: '#fffbeb', kn: 'jewel', lay: 'grid', deco: 'swell', font: 'cond', lamp: 'jewel', lc: '#fde047' },
     /* v56a (disegni originali) */
     'drv:Metal Zone':   { sh: 'wedge', fin: 'brushed', c: '#3a3d42', c2: '#c2410c', ink: '#ffedd5', kn: 'skirt', lay: 'grid', deco: 'spikes', font: 'stencil', lamp: 'led', lc: '#ff6a00' },
     'drv:Bass Driver':  { sh: 'wide', fin: 'hammer', c: '#1e3a5f', c2: '#0f1f33', ink: '#e0f2fe', kn: 'alu', lay: 'grid', deco: 'stripe', font: 'cond', lamp: 'led', lc: '#38bdf8' },
