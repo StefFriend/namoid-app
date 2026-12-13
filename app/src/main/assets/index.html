@@ -943,7 +943,7 @@ const BLK = {
   dly2: {ab: 'DELAY', c: 'dly', i: 'dly', name: 'Delay', d: 'A second delay, for example a dotted eighth beside the first.'},
   ir2: {ab: 'CAB', c: 'ir', i: 'ir', name: 'Cab IR', d: 'A second cabinet, mixed with or beside the first.'},
   amp2: {ab: 'AMP', c: 'amp', i: 'amp', name: 'Amp', d: 'A second NAM amp: beside the first (two paths, stereo) or after it.'},
-  inz2: {ab: 'INPUT Z', c: 'aco', i: 'inz', name: 'Input Z', d: 'Dual DI, channel 2: input impedance for the instrument on IN2.'},
+  inz2: {ab: 'INPUT Z', c: 'aco', i: 'inz', name: 'Input Z', d: 'A second input impedance stage, right after the first (for example a fuzz input into a vintage cable). In Dual DI it is the input of channel 2 (IN2).'},
   gate2: {ab: 'GATE', c: 'dyn', i: 'gate', name: 'Noise gate', d: 'A second gate: for example the Noise gate before the amp and the Hiss reducer (its starting model) after it. In Dual DI it is the gate of channel 2.'},
   eq2: {ab: 'EQ', c: 'eq', i: 'eq', name: 'EQ', d: 'A second EQ, for example one before the amp and one at the end. In Dual DI it is the EQ of channel 2.'},
   rev2: {ab: 'REV', c: 'rev', i: 'rev', name: 'Reverb', d: 'A second reverb, after or beside the first (for example a spring into a hall). In Dual DI it is the reverb of channel 2.'},
@@ -954,15 +954,15 @@ const BLK = {
 };
 /* Dual DI (firmware v54m): due strumenti separati, IN1 -> canale 1 -> OUT1, IN2 -> canale 2 -> OUT2 (o mix) */
 const DDI_ONLY = ['inz2', 'eq2', 'rev2'];     /* Gate 2 c'e' anche nella catena normale (firmware v54n) */
-/* v3.41: dal firmware v56d (che ha Filter 2) EQ 2 e Reverb 2 si usano anche nella catena normale: solo Input Z 2 resta di Dual DI */
-function syncDdiOnly(){ const v = hasBlk('filt2') ? ['inz2'] : ['inz2', 'eq2', 'rev2']; DDI_ONLY.length = 0; DDI_ONLY.push(...v); }
+/* v3.41: dal firmware v56d (che ha Filter 2) Input Z 2, EQ 2 e Reverb 2 si usano anche nella catena normale: due di ogni tipo */
+function syncDdiOnly(){ const v = hasBlk('filt2') ? [] : ['inz2', 'eq2', 'rev2']; DDI_ONLY.length = 0; DDI_ONLY.push(...v); }
 const DDI_CH = [['inz', 'gate', 'acou', 'comp', 'eq', 'rev'], ['inz2', 'gate2', 'acou2', 'comp2', 'eq2', 'rev2']];
 const ddiOn = () => !!(PK['ddi'] && PK['ddi'].v > 0.5);
 const fsOn = b => !!(PK[b + '.fs'] && PK[b + '.fs'].v > 0.5);
 const isCabSim = b => { const m = PK[b + '.model']; return !!(m && Math.round(m.v) === 1); };   /* Cab IR: modello 1 = Cab sim (firmware v55a) */
 const PK_AC = 8;          /* Pickup sim: i primi 8 modelli sono acustiche */
 const STU_GRP = [['Spaces', 0, 6], ['Combined', 6, 9], ['Modulation', 9, 12], ['Dynamics', 12, 14], ['Saturation', 14, 17]];
-const ADD_ORDER = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'filt2', 'drv', 'drv2', 'amp', 'amp2', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'eq', 'eq2', 'mod', 'mod2', 'vol', 'vol2', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'rev2'];
+const ADD_ORDER = ['inz', 'inz2', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'filt2', 'drv', 'drv2', 'amp', 'amp2', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'eq', 'eq2', 'mod', 'mod2', 'vol', 'vol2', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'rev2'];
 let ORD = [], PAIRS = [], LV = -1;
 /* ordine di partenza: solo i blocchi che il firmware ha (Acoustic dalla v48f) */
 const DEF_ALL = ['inz', 'gate', 'acou', 'acou2', 'comp', 'comp2', 'filt', 'filt2', 'drv', 'drv2', 'amp', 'camp', 'camp2', 'ir', 'ir2', 'gate2', 'mod', 'mod2', 'vol', 'vol2', 'dly', 'dly2', 'stu', 'stu2', 'rev', 'eq'];
@@ -1825,6 +1825,7 @@ function openAdd(after, lane, before, pick, spare){
 const addAt = () => {
   if (!addCtx.spare) return addCtx;
   if (addCtx.sel === 'inz') return Object.assign({}, addCtx, { after: '', before: '', lane: 0, start: 1 });
+  if (addCtx.sel === 'inz2') return inChain('inz') ? Object.assign({}, addCtx, { after: 'inz', before: '', lane: 0, start: 1 }) : Object.assign({}, addCtx, { after: '', before: '', lane: 0, start: 1 });
   if (addCtx.sel === 'acou' || addCtx.sel === 'acou2') return Object.assign({}, addCtx, { after: 'gate', before: '', lane: 0, start: 1 });
   if (addCtx.sel === 'gate2') return Object.assign({}, addCtx, { after: 'amp', before: '', lane: 0 });   /* Hiss reducer: subito dopo l'ampli */
   if (addCtx.sel === 'camp') return Object.assign({}, addCtx, { after: 'amp', before: '', lane: 0 });    /* Classic Amp: al posto del NAM */
@@ -1844,7 +1845,7 @@ function addWhere(){
   return 'After ' + BLK[a.after].name;
 }
 /* v3.22: prima il tipo, poi il blocco */
-const ADD_CATS = [['inp', 'Input & guitar', ['inz', 'acou', 'acou2']], ['dyn', 'Dynamics', ['gate', 'gate2', 'comp', 'comp2']], ['drv', 'Drive', ['drv', 'drv2']],
+const ADD_CATS = [['inp', 'Input & guitar', ['inz', 'inz2', 'acou', 'acou2']], ['dyn', 'Dynamics', ['gate', 'gate2', 'comp', 'comp2']], ['drv', 'Drive', ['drv', 'drv2']],
   ['amp', 'Amp', ['amp', 'amp2', 'camp', 'camp2']], ['cab', 'Cab', ['ir', 'ir2']], ['eq', 'EQ & filter', ['eq', 'eq2', 'filt', 'filt2']], ['mod', 'Modulation', ['mod', 'mod2']],
   ['dly', 'Delay', ['dly', 'dly2']], ['rev', 'Reverb', ['rev', 'rev2']], ['utl', 'Utility', ['vol', 'vol2']]];
 const catOf = b => { const c = ADD_CATS.find(x => x[2].includes(b)); return c ? c[0] : 'utl'; };
@@ -1992,6 +1993,7 @@ async function doAdd(){
   let i = b === 'inz' ? 0 : (a.before ? o.indexOf(a.before) : (a.after ? o.indexOf(a.after) + 1 : 0));
   if (a.before && a.after && o.indexOf(a.after) >= 0 && o.indexOf(a.after) < i) i = o.indexOf(a.after) + 1;
   if (i < 0) i = o.length;
+  if (b === 'inz2' && o.includes('inz') && i <= o.indexOf('inz')) i = o.indexOf('inz') + 1;   /* Input Z 2 subito dopo Input Z */
   o.splice(i, 0, b);
   try {
     if (o.join() !== noAmp2(ORD).join()) { const d = await getj('/api/order?o=' + o.join(',')); if (!d.ok) return toast(d.err || 'Not added'); }
