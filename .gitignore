@@ -9,3 +9,4 @@ desktop/dist/
 desktop/renderer/mobile.html
 desktop/renderer/vendor/
 desktop/renderer/pedalskin.js
+desktop/renderer/fxpresets.js

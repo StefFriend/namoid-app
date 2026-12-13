@@ -373,6 +373,10 @@ function renderEditor(s, on) {
     } else chips = mp.n.map((n, i) => '<button class="chip' + (Math.round(mp.v) === i ? ' on' : '') + '" data-mk="' + esc(mp.k) + '" data-v="' + i + '">' + esc(n) + '</button>').join('');
     h += '<div class="mdlrow" style="--c:' + col + '">' + chips + '</div>';
   }
+  /* v1.3.5: punti di partenza del modello (gli stessi dell'app) */
+  const fxl = F.fxpList && F.fxpList(b);
+  if (fxl) { const cur = F.fxpCur(b, fxl);
+    h += '<div class="mdlrow fxprow" style="--c:' + col + '"><span class="fxpl">Starting points</span>' + fxl.map((x, i) => '<button class="chip' + (i === cur ? ' on' : '') + '" data-fxp="' + i + '">' + esc(x[0]) + '</button>').join('') + '</div>'; }
   /* catture e IR */
   if (b === 'amp' || b === 'amp2') {
     const C = s.CAPS || [], cur = b === 'amp' ? s.capAct : (PK['amp2.cap'] ? Math.round(PK['amp2.cap'].v) : -1);
@@ -413,6 +417,7 @@ function renderEditor(s, on) {
   if (eh) { eh.onpointerdown = ev => { ev.preventDefault(); holdBypass(b, true); eh.classList.add('pri'); const up = () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); holdBypass(b, false); }; window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); }; }
   const eab = $('#eab'); if (eab) eab.onclick = () => { if (F.abSwap) { F.abSwap(b); lastEd = ''; setTimeout(render, 300); } };
   E.querySelectorAll('[data-mx]').forEach(e => e.onclick = async () => { if (e.dataset.mx === 'n' && mp && !F.isStu(b)) F.noteModel(b, Math.round(mp.v), +e.dataset.v); await F.pickModel(b, e.dataset.mx, +e.dataset.v); setTimeout(() => { const n = ns(); if (!F.isOn(b)) { const nb = Object.keys(n.BLK || {}).find(x => F.isOn(x) && x !== b && F.famKey(x) === F.famKey(b) && F.inChain(x)); if (nb) sel = nb; } render(); }, 900); });
+  E.querySelectorAll('[data-fxp]').forEach(e => e.onclick = async () => { if (F.applyFxp) { await F.applyFxp(b, +e.dataset.fxp); lastEd = ''; render(); } });
   E.querySelectorAll('[data-cap]').forEach(e => e.onclick = () => { if (b === 'amp') F.selectCap(+e.dataset.cap); else F.setv('amp2.cap', +e.dataset.cap); });
   E.querySelectorAll('[data-ir]').forEach(e => e.onclick = () => F.setv(b + '.slot', +e.dataset.ir));
   const rm = $('#erm'); if (rm) rm.onclick = async () => { if (H.confirm && !await H.confirm('Remove ' + B.name + ' from the chain?', 'It stays available in Add block.', 'Remove')) return; sel = null; F.removeBlock(b); };

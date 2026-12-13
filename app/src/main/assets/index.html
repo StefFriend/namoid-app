@@ -205,6 +205,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .seg button.on{background:var(--s2);color:var(--fg)}
 .seg.wrap{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:3px}
 .seg.wrap button{font-size:12px;padding:0 3px}
+.seg.fxp button{height:auto;min-height:40px;white-space:normal;line-height:1.15;font-size:12.5px;padding:4px 5px}
 .segw{display:flex;flex-direction:column;gap:8px}
 .segw>span{font-size:13px;font-weight:600}
 .models{display:flex;flex-wrap:wrap;gap:6px}
@@ -614,6 +615,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 .addcat button .n{font-size:10.5px;color:var(--mut);font-weight:500}
 </style>
 <script src="pedalskin.js"></script>
+<script src="fxpresets.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="kcap" cx="38%" cy="30%" r="75%"><stop offset="0" style="stop-color:var(--kc1,#4A515D)"/><stop offset=".55" style="stop-color:var(--kc2,#262B33)"/><stop offset="1" style="stop-color:var(--kc3,#14171C)"/></radialGradient></defs></svg>
@@ -2020,6 +2022,30 @@ function capList(key, cur, needLite){
   const list = CAPS.map((c, i) => c ? '<button class="radio' + (i === cur ? ' on' : '') + '" style="--c:var(--amp)" data-cap="' + i + '"' + (needLite && !c.lite ? ' disabled' : '') + '><span class="dot"></span><span class="tx"><b class="ell">' + esc(c.name) + '</b><span>' + [c.full ? 'Full' : '', c.lite ? 'Lite' : '', c.cab ? 'cab included' : '', c.lv == null && 'lv' in (CAPS.find(x => x && 'lv' in x) || {}) ? 'add it again to match its level' : ''].filter(Boolean).join(' · ') + (needLite && !c.lite ? ' · no Lite version' : '') + '</span></span><span class="small mut">' + String(i + 1).padStart(2, '0') + '</span></button>' : '').join('');
   return '<div class="list" data-ck="' + key + '">' + (list || '<span class="note">No captures: add one in Library › Amps.</span>') + '</div>';
 }
+/* v3.42: preset di partenza per modello. Famiglia = blocco senza il "2" (gli Studio FX sono una famiglia sola) */
+function fxpList(b){
+  if (typeof FXP === 'undefined') return null;
+  const mp = modelP(b); if (!mp || !mp.n) return null;
+  const f = isStu(b) ? 'stu' : b.replace(/2$/, ''), l = FXP[f] && FXP[f][mp.n[Math.round(mp.v)]];
+  return l && l.length ? l : null;
+}
+function fxpCur(b, l){
+  return l.findIndex(x => Object.entries(x[1]).every(([k, v]) => { const p = PK[b + '.' + k]; return !p || Math.abs(p.v - v) < 1e-3; }));
+}
+let fxpBusy = false;
+async function applyFxp(b, i){
+  const l = fxpList(b); if (!l || !l[i] || fxpBusy) return;
+  fxpBusy = true;
+  try {
+    for (const [kk, v] of Object.entries(l[i][1])){
+      const k = b + '.' + kk, p = PK[k];
+      if (!p || Math.abs(p.v - v) < 1e-3) continue;
+      p.v = v; touched[k] = Date.now(); delete pending[k];
+      try { const r = await getj('/api/set?k=' + encodeURIComponent(k) + '&v=' + v); touched[k] = Date.now(); if (r.err) { toast(r.err); p.v = r.v; break; } } catch(e) {}
+    }
+  } finally { fxpBusy = false; }
+  renderEditor(); refresh();
+}
 function renderEditor(){
   const b = edB, E = $('#ein'); if (!b || !BLK[b]) return;
   const M = BLK[b], on = onP(b), ps = bparams(b), tabs = tabsFor(b);
@@ -2053,6 +2079,11 @@ function renderEditor(){
       const ss = STU_FAM.map((x, i) => x === f ? ch('s', i, sp.n[i] + ' *', isStu(b) && cur === i) : '').join('');
       h += '<div class="models" style="--c:' + cvar(b) + '">' + nn + ss + '</div><span class="note">* Studio quality: a richer algorithm that uses more of the processor (at most two in a preset).</span>';
     } else if (mp) h += '<div class="models" style="--c:' + cvar(b) + '">' + chipsOf(mp.n.map((_, i) => i)) + '</div>';
+    /* v3.42: punti di partenza del modello attivo (fxpresets.js): un tocco imposta tutte le sue manopole */
+    const fxl = fxpList(b);
+    if (fxl) { const cur = fxpCur(b, fxl);
+      h += '<div class="segw"><span>Starting points</span><div class="seg fxp" style="grid-auto-flow:row;grid-template-columns:repeat(' + fxl.length + ',minmax(0,1fr))">' +
+        fxl.map((x, i) => '<button class="' + (i === cur ? 'on' : '') + '" data-fxp="' + i + '">' + esc(x[0]) + '</button>').join('') + '</div></div>'; }
     if (b === 'amp') h += capList('amp.cap', capAct, isOn('amp2'));
     if (b === 'amp2') {
       h += capList('amp2.cap', PK['amp2.cap'] ? Math.round(PK['amp2.cap'].v) : -1, true);
@@ -2144,6 +2175,7 @@ function renderEditor(){
   E.querySelector('[data-x]').onclick = closeEditor;
   E.querySelectorAll('[data-t]').forEach(e => e.onclick = () => { edTab = e.dataset.t; renderEditor(); });
   E.querySelectorAll('.knob').forEach(el => { knobSet(el, PK[el.dataset.k]); bindKnob(el); });
+  E.querySelectorAll('[data-fxp]').forEach(e => e.onclick = () => applyFxp(b, +e.dataset.fxp));
   E.querySelectorAll('[data-tog]').forEach(e => e.onclick = () => { const p = onP(b); setv(p.k, p.v > 0.5 ? 0 : 1); renderEditor(); });
   E.querySelectorAll('button[data-k]').forEach(e => e.onclick = () => { if (e.dataset.k === b + '.model' && PK[e.dataset.k]) noteModel(b, Math.round(PK[e.dataset.k].v), +e.dataset.v); setv(e.dataset.k, +e.dataset.v); renderEditor(); });
   const eh = E.querySelector('#ehold');

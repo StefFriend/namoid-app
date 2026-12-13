@@ -149,6 +149,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pwr svg{width:18px;height:18px;stroke:#666;fill:none;stroke-width:2.2;stroke-linecap:round}
 .pwr.on svg{stroke:var(--c);filter:drop-shadow(0 0 6px var(--c))}
 .mdlrow{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.fxprow{align-items:center}.fxpl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut,#8a8a93);margin-right:6px}
 .chip{padding:5px 10px;border-radius:7px;border:1px solid var(--line2);background:#1c1f24;color:#c6cad2;font-size:12px}
 .chip:hover{border-color:#4b515d}
 .chip.on{background:color-mix(in srgb,var(--c) 22%,#16181c);border-color:var(--c);color:#fff;box-shadow:0 0 12px color-mix(in srgb,var(--c) 35%,transparent)}

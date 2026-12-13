@@ -10,6 +10,8 @@ h = h.replace("st === 2 ? 'Bluetooth'", "st === 2 ? (window.NAMOID_USB ? 'USB' :
 fs.writeFileSync(path.join(__dirname, 'renderer', 'mobile.html'), h);
 /* pedali disegnati: lo stesso file dell'app, per App view e per la pedaliera dello Studio */
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'pedalskin.js'), path.join(__dirname, 'renderer', 'pedalskin.js'));
+/* v1.3.5: preset di partenza per modello (editor dell'app) */
+fs.copyFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'fxpresets.js'), path.join(__dirname, 'renderer', 'fxpresets.js'));
 fs.mkdirSync(path.join(__dirname, 'renderer', 'vendor'), { recursive: true });
 fs.copyFileSync(path.join(__dirname, 'node_modules', 'esptool-js', 'bundle.js'), path.join(__dirname, 'renderer', 'vendor', 'esptool.js'));
 console.log('renderer ready');
