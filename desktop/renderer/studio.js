@@ -866,14 +866,14 @@ function openAddPanel(pos) {
   const cats = M.__addList(pos.lane || 0), s = ns(), BLK = s.BLK || {};
   const where = whereTxt(Object.assign({ kind: 'slot' }, pos));
   modal('<h3>Add block <span class="eng" style="margin-left:8px;text-transform:none;letter-spacing:.02em">' + esc(where) + '</span></h3><div class="addgrid">' +
-    cats.map(c => '<div class="acat"><span class="eng">' + esc(c.n) + '</span>' + c.items.map(x => '<button class="aitem" style="--c:' + colOf(x.b) + '" data-ab="' + esc(x.b) + '"' + (x.free ? '' : ' disabled') + '><b>' + esc(x.name) + '</b><span>' + esc(x.free ? x.d : 'Already in the chain') + '</span></button>').join('') + '</div>').join('') +
-    '</div><p class="eng" style="text-transform:none;letter-spacing:.02em;margin-top:10px">★ studio-quality models are inside each type: add the block, then pick the model. DSP now ' + esc(s.S && s.S.dsp != null ? s.S.dsp + '%' : '–') + '.</p><div class="erow"><button class="btn" data-c>Cancel</button></div>');
+    cats.map(c => '<div class="acat"><span class="eng">' + esc(c.n) + '</span>' + c.items.map(x => '<button class="aitem" style="--c:' + colOf(x.fam || x.b) + '" data-ab="' + esc(x.b) + '"' + (x.free ? '' : ' disabled') + '><b>' + esc(x.name) + '</b><span>' + esc(x.free ? x.d : 'Already in the chain') + '</span></button>').join('') + '</div>').join('') +
+    '</div><p class="eng" style="text-transform:none;letter-spacing:.02em;margin-top:10px">★ studio quality: a richer algorithm, and the way to have one more of a type (a second reverb, a third delay). At most two in a preset; each block also offers them among its models. DSP now ' + esc(s.S && s.S.dsp != null ? s.S.dsp + '%' : '–') + '.</p><div class="erow"><button class="btn" data-c>Cancel</button></div>');
   $('#mbox').classList.add('wide');
   $('#mbox').querySelector('[data-c]').onclick = closeModal;
   $('#mbox').querySelectorAll('[data-ab]').forEach(e => e.onclick = async () => {
-    const b = e.dataset.ab; closeModal(); toast('Adding ' + ((BLK[b] || {}).name || b) + '…');
-    await M.__doAdd(pos.after, pos.lane, pos.before, b);
-    sel = b; lastEd = ''; render();
+    const b = e.dataset.ab, it = cats.reduce((a, c) => a.concat(c.items), []).find(x => x.b === b); closeModal(); toast('Adding ' + ((it && it.name) || (BLK[b] || {}).name || b) + '…');
+    const nb = await M.__doAdd(pos.after, pos.lane, pos.before, b);
+    sel = nb || b; lastEd = ''; render();
   });
 }
 function openMix() {

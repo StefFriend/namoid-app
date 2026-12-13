@@ -1883,20 +1883,30 @@ async function pickModel(b, kind, i){
   if (!nb) return toast('Both ' + BLK[f].name + ' blocks are already in the chain');
   return swapBlock(b, nb, i);
 }
-const stuName = i => { const m = PK['stu.model']; return m && m.names && m.names[i] ? m.names[i] : 'Studio ' + (i + 1); };
+const stuName = i => { const m = PK['stu.model'], nn = m && (m.n || m.names); return nn && nn[i] ? nn[i] : 'Studio ' + (i + 1); };
 const stuFree = () => ['stu', 'stu2'].find(b => hasBlk(b) && !inChain(b));
+/* v3.40: un secondo blocco della stessa famiglia nella catena normale e' un blocco Studio (*): Add block lo offre in ogni
+   tipo che ha algoritmi Studio (es. un secondo riverbero quando Reverb e' gia' nella catena), se uno dei due blocchi Studio e' libero */
+function stuAddItems(bs){
+  if (ddiOn() || !stuFree() || !PK['stu.model'] || !PK['stu.model'].n) return [];
+  return [...new Set(bs.filter(b => BLK[b] && !b.startsWith('stu')).map(famOf))].filter(f => STU_FAM.includes(f)).map(f => {
+    const ix = STU_FAM.map((x, i) => x === f ? i : -1).filter(i => i >= 0), names = ix.map(i => PK['stu.model'].n[i]).filter(Boolean);
+    return { b: 'stu:' + ix[0], stu: ix[0], fam: f, free: true, name: BLK[f].name + ' *',
+             d: 'Studio quality' + (bs.some(b => famOf(b) === f && hasBlk(b) && inChain(b)) ? ', one more ' + BLK[f].name.toLowerCase() : '') + ': ' + names.join(', ') + '. Uses more of the processor (at most two in a preset).' };
+  });
+}
 function renderAdd(){
   const a = addCtx, ok = b => !(a.lane && b === 'amp2');
   const all = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b) && ok(b));
   if (!a.cat) {
     $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><div class="tx"><b>Add block</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
-      '<div class="addcat">' + ADD_CATS.map(([k, n, bs]) => { const av = [...new Set(bs.filter(b => all.includes(b) && !b.startsWith('stu')).map(famOf))], ns = 0, f = bs.find(b => BLK[b] && !b.startsWith('stu')) || 'vol';
+      '<div class="addcat">' + ADD_CATS.map(([k, n, bs]) => { const av = [...new Set(bs.filter(b => all.includes(b) && !b.startsWith('stu')).map(famOf))], ns = stuAddItems(bs).length, f = bs.find(b => BLK[b] && !b.startsWith('stu')) || 'vol';
         const tot = av.length + ns;
         return '<button data-cat="' + k + '" style="--c:' + cvar(f) + '"' + (tot ? '' : ' disabled') + '>' + svg(BLK[f].i) + '<span>' + esc(n) + '</span><span class="n">' + (tot ? tot + ' available' : 'all in use') + '</span></button>'; }).join('') + '</div>';
     $('#ain').querySelector('[data-x]').onclick = closeAdd;
     $('#ain').querySelectorAll('[data-cat]').forEach(e => e.onclick = () => {
       const c = ADD_CATS.find(x => x[0] === e.dataset.cat), av = c[2].filter(b => all.includes(b) && !b.startsWith('stu'));
-      const st = '';
+      const si = stuAddItems(c[2]), st = si.length ? si[0].b : '';
       if (!av.length && !st) return;
       addCtx.cat = c[0]; addCtx.sel = av[0] || st; renderAdd();
     });
@@ -1905,17 +1915,20 @@ function renderAdd(){
   const cat = ADD_CATS.find(x => x[0] === a.cat);
   /* una voce per famiglia: il primo libero dei due; grigia se sono tutti e due nella catena */
   const fams = [...new Set((cat ? cat[2] : ADD_ORDER).filter(b => hasBlk(b) && !b.startsWith('stu') && ok(b)).map(famOf))];
-  const items = fams.map(f => { const free = (cat ? cat[2] : ADD_ORDER).filter(b => famOf(b) === f && all.includes(b)); return {b: free[0] || f, free: !!free.length}; });
+  const items = fams.map(f => { const free = (cat ? cat[2] : ADD_ORDER).filter(b => famOf(b) === f && all.includes(b)); return {b: free[0] || f, free: !!free.length}; })
+    .concat(cat && !a.lane ? stuAddItems(cat[2]) : []);
   const sp = items.filter(x => x.free).map(x => x.b);
   if (!sp.includes(a.sel)) a.sel = sp[0];
+  const selIt = items.find(x => x.b === a.sel);
   const selB = (a.sel || '').startsWith('stu:') ? 'stu' : a.sel;
-  const selName = (a.sel || '').startsWith('stu:') ? stuName(+a.sel.slice(4)) + ' *' : BLK[a.sel].name;
+  const selName = (a.sel || '').startsWith('stu:') ? (selIt && selIt.name ? selIt.name + ' (' + stuName(+a.sel.slice(4)) + ')' : stuName(+a.sel.slice(4)) + ' *') : BLK[a.sel].name;
+  const selC = selIt && selIt.fam ? selIt.fam : selB;
   $('#ain').innerHTML = '<div class="grab"></div><div class="shd"><button class="close" data-back aria-label="Back to the types">' + svg('back') + '</button><div class="tx"><b>' + esc(cat ? cat[1] : 'Add block') + '</b><span class="small mut">' + esc(addWhere()) + '</span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
-    '<div class="addg">' + items.map(x => { const st = x.stu !== undefined, bb = st ? 'stu' : x.b;
-      const nm = st ? stuName(x.stu) + ' *' : BLK[x.b].name, d = st ? 'Studio quality: a richer algorithm that uses more of the processor.' : (x.free ? BLK[x.b].d : 'Already in the chain' + (famOf(x.b) !== x.b || BLK[x.b + '2'] ? ' (both)' : '') + '.');
+    '<div class="addg">' + items.map(x => { const st = x.stu !== undefined, bb = st ? (x.fam || 'stu') : x.b;
+      const nm = st ? (x.name || stuName(x.stu) + ' *') : BLK[x.b].name, d = st ? (x.d || 'Studio quality: a richer algorithm that uses more of the processor.') : (x.free ? BLK[x.b].d : 'Already in the chain' + (famOf(x.b) !== x.b || (BLK[x.b + '2'] && (ddiOn() || !DDI_ONLY.includes(x.b + '2'))) ? ' (both)' : '') + '.');
       return '<button class="ab' + (x.b === a.sel ? ' on' : '') + '" style="--c:' + cvar(bb) + '" data-b="' + x.b + '" aria-pressed="' + (x.b === a.sel) + '"' + (x.free ? '' : ' disabled') + '><span class="t">' + svg(BLK[bb].i) + '</span><b>' + esc(nm) + '</b><span>' + esc(d) + '</span></button>'; }).join('') + '</div>' +
     '<div class="row small mut">' + svg('info') + '<span class="sp">Double-tap a block to add it right away. Processor now ' + (S ? S.dsp : '–') + '%. If a block does not fit, the pedal says so and leaves it off.</span></div>' +
-    '<button class="cta" id="adogo" style="--c:' + cvar(selB) + '">Add ' + esc(selName) + '</button>';
+    '<button class="cta" id="adogo" style="--c:' + cvar(selC) + '">Add ' + esc(selName) + '</button>';
   $('#ain').querySelector('[data-x]').onclick = closeAdd;
   $('#ain').querySelector('[data-back]').onclick = () => { addCtx.cat = null; renderAdd(); };
   /* un tocco sceglie, due tocchi ravvicinati sullo stesso blocco lo aggiungono subito */

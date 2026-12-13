@@ -22,12 +22,15 @@ window.__addList = lane => {
   const all = ADD_ORDER.filter(b => hasBlk(b) && !inChain(b) && ok(b));
   return ADD_CATS.map(([k, n, bs]) => {
     const fams = [...new Set(bs.filter(b => hasBlk(b) && !b.startsWith('stu') && ok(b)).map(famOf))];
-    return { k, n, items: fams.map(f => { const free = bs.filter(b => famOf(b) === f && all.includes(b)); const b = free[0] || f; return { b, name: BLK[b] ? BLK[b].name : b, d: BLK[b] ? BLK[b].d || '' : '', free: !!free.length }; }) };
+    return { k, n, items: fams.map(f => { const free = bs.filter(b => famOf(b) === f && all.includes(b)); const b = free[0] || f; return { b, name: BLK[b] ? BLK[b].name : b, d: BLK[b] ? BLK[b].d || '' : '', free: !!free.length }; })
+      .concat(lane ? [] : stuAddItems(bs).map(x => ({ b: x.b, name: x.name.replace(/ \*$/, ' ★'), d: x.d, free: true, fam: x.fam }))) };
   }).filter(c => c.items.length);
 };
 window.__doAdd = async (after, lane, before, sel) => {
+  const sb = (sel || '').startsWith('stu:') ? stuFree() : '';       /* v1.3.2: blocco Studio (*) scelto da un tipo */
   addCtx = { after: after || '', lane: lane || 0, before: before || '', spare: false, sel, cat: null };
   await doAdd();
   try { closeEditor(); } catch (e) {}
+  return sb || sel;
 };
 window.__closeSheets = () => { try { closeEditor(); } catch (e) {} try { closeAdd(); } catch (e) {} };
