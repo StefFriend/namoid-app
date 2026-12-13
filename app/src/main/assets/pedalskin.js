@@ -95,6 +95,7 @@
     'dly:Cassette':      { sh: 'slab', fin: 'matte', c: '#e8dfc8', c2: '#bfb291', ink: '#2c2a26', kn: 'flat', lay: 'grid', deco: 'reels', font: 'mono', lamp: 'led', lc: '#ff3b2f' },
     'dly:Filter Delay':  { sh: 'std', fin: 'anod', c: '#2fa58a', c2: '#125947', ink: '#06231c', kn: 'dome', lay: 'grid', deco: 'waves', font: 'cond', lamp: 'led', lc: '#ff4fd8' },
     'dly:Lo-Fi':         { sh: 'mini', fin: 'crackle', c: '#b99a5b', c2: '#7a6230', ink: '#2a1f0c', kn: 'cream', lay: 'grid', deco: 'grille', font: 'stencil', lamp: 'jewel', lc: '#ff6b2b' },
+    'dly:Freeze Echo':   { sh: 'std', fin: 'anod', c: '#2c5d8a', c2: '#132f4a', ink: '#e4f3ff', kn: 'alu', lay: 'grid', deco: 'flake', font: 'wide', lamp: 'led', lc: '#7fd4ff' },
     /* ---------- riverbero (resto) ---------- */
     'rev:Hall':          { sh: 'wide', fin: 'paint', c: '#2d3f73', c2: '#141d3b', ink: '#e8ecff', kn: 'alu', lay: 'row', deco: 'frame', font: 'serif', lamp: 'bar', lc: '#8fb6ff' },
     'rev:Room':          { sh: 'std', fin: 'wood', c: '#8a6a4a', c2: '#4e3a26', ink: '#fbeedc', kn: 'cream', lay: 'row', deco: 'frame', font: 'slab', lamp: 'led', lc: '#ffcf6b' },
