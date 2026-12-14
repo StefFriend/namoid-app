@@ -26,7 +26,20 @@ function boot() {
   render();
 }
 frame.addEventListener('load', boot);
+/* v1.3.7: avviso DSP del pedale (sovraccarico, preset oltre il limite) con il consiglio e, se serve, il pulsante del blocco */
+function dspWarn(d) {
+  let el = $('#sdspw');
+  if (!el) { el = document.createElement('div'); el.id = 'sdspw'; document.body.appendChild(el); }
+  const cur = (() => { try { const p = ns().PK['blk.size']; return p ? Math.round(p.v) : 0; } catch (e) { return 0; } })();
+  const bl = ['32', '64', '128'];
+  el.innerHTML = '<span>' + esc(d.m || 'Processor overload') + '</span>' + (d.b >= 0 && d.b !== cur ? '<button data-sb>Set Block ' + bl[d.b] + '</button>' : '') + '<button data-sx aria-label="Dismiss">\u2715</button>';
+  el.classList.add('on');
+  const b = el.querySelector('[data-sb]'); if (b) b.onclick = async () => { el.classList.remove('on'); if (await F.setNow('blk.size', d.b)) toast('Block ' + bl[d.b] + ': a bit more latency, more processor'); };
+  el.querySelector('[data-sx]').onclick = () => el.classList.remove('on');
+  clearTimeout(dspWarn.t); dspWarn.t = setTimeout(() => el.classList.remove('on'), 25000);
+}
 window.studio = {
+  dspWarn,
   onModel() { if (!rq) rq = requestAnimationFrame(() => { rq = 0; render(); }); },
   toast,
   connect,
@@ -897,8 +910,10 @@ function openAddPanel(pos) {
   $('#mbox').classList.add('wide');
   $('#mbox').querySelector('[data-c]').onclick = closeModal;
   try { M.paintAddDsp && M.paintAddDsp($('#mbox'), '.aitem'); } catch (e) {}     // v1.3.3: grigio se il processore non lo regge
+  let adding = false;   /* v1.3.7: un clic solo (un doppio clic non deve aggiungerne due) */
   $('#mbox').querySelectorAll('[data-ab]').forEach(e => e.onclick = async () => {
-    if (e.disabled) return;
+    if (e.disabled || adding) return;
+    adding = true;
     const b = e.dataset.ab, it = cats.reduce((a, c) => a.concat(c.items), []).find(x => x.b === b); closeModal(); toast('Adding ' + ((it && it.name) || (BLK[b] || {}).name || b) + '…');
     const nb = await M.__doAdd(pos.after, pos.lane, pos.before, b);
     sel = nb || b; lastEd = ''; render();

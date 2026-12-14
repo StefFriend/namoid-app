@@ -535,6 +535,8 @@ body.dragging .dhint{display:flex}
 .lis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .lis button{min-height:40px;border-radius:11px;font-size:12.5px;font-weight:600}
 .lis button.on{background:var(--c);border-color:var(--c);color:var(--onacc)}
+#dspw{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:41;display:flex;gap:8px;align-items:center;background:#3a2a08;color:#ffe2a8;border:1px solid #b9851f;border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.3;box-shadow:0 6px 24px #0007}
+#dspw button{flex:none;background:#b9851f;color:#1a1204;border:0;border-radius:10px;padding:7px 10px;font-weight:600;font-size:13px}#dspw #dspwx{background:transparent;color:#ffe2a8;padding:4px 6px;font-size:15px}
 #toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;z-index:40;background:var(--inv);color:var(--invfg);padding:10px 16px;border-radius:14px;font-size:14px;font-weight:500;max-width:88vw;text-align:center;transition:.2s}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 
@@ -821,6 +823,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   </div>
 </div>
 <div id="toast"></div>
+<div id="dspw" class="hid" role="alert"><span class="sp" id="dspwt"></span><button id="dspwb" class="hid"></button><button id="dspwx" aria-label="Dismiss">✕</button></div>
 <div class="dhint" id="dhint"><i></i><span id="dhintt"></span></div>
 
 <script>
@@ -1809,7 +1812,7 @@ async function paintCosts(root, b){
     const v = d.m[+e.dataset.v]; if (v == null) return;
     let i = e.querySelector('.cst'); if (!i) { i = document.createElement('i'); e.appendChild(i); }
     i.className = 'cst ' + costCls(v, d.cap); i.textContent = v + '%';
-    i.title = v > d.cap ? 'Over the processor limit: the pedal would lower the quality of other blocks, or refuse' : 'Processor with this model';
+    i.title = v > d.cap ? 'Over the processor limit: the pedal refuses it' : 'Processor with this model';
   });
   const mo = root.querySelector('.models');
   if (mo && !root.querySelector('.cstn')) mo.insertAdjacentHTML('afterend', '<span class="note cstn">% = processor with that model (now ' + d.now + '%, limit ' + d.cap + '%).</span>');
@@ -1867,7 +1870,9 @@ function syncStu(){
   ['stu', 'stu2'].forEach(b => { const f = BLK[stuFam(b)]; if (!f) return; BLK[b] = Object.assign({}, STU_ORIG[b], {ab: f.ab, c: f.c, i: f.i, name: f.name, d: f.d}); });
 }
 /* sostituisce il blocco 'from' con 'to' nello stesso punto della catena, con il modello scelto */
+let swapBusy = false;
 async function swapBlock(from, to, mi){
+  if (swapBusy) return; swapBusy = true; setTimeout(() => { swapBusy = false; }, 1500);
   try {
     const o = noAmp2(ORD.length ? ORD : defOrd()).filter(x => x !== to), i = o.indexOf(from);
     o.splice(i < 0 ? o.length : i, 0, to);
@@ -1953,7 +1958,7 @@ function renderAdd(){
   if (selB && !isStu(selB)) costOf(selB).then(d => {
     const pm = PK[selB + '.model'], row = $('#ain').querySelector('.row .sp'); if (!d || !row || addCtx.sel !== a.sel) return;
     const v = d.m[pm ? Math.round(pm.v) : 0]; if (v == null) return;
-    row.innerHTML = 'Double-tap a block to add it right away. Processor now ' + d.now + '% → about <b class="cst ' + costCls(v, d.cap) + '">' + v + '%</b> with ' + esc(selName) + (v > d.cap ? ': over the limit, the pedal will lighten other blocks or leave it off.' : '.');
+    row.innerHTML = 'Double-tap a block to add it right away. Processor now ' + d.now + '% → about <b class="cst ' + costCls(v, d.cap) + '">' + v + '%</b> with ' + esc(selName) + (v > d.cap ? ': over the limit, the pedal leaves it off.' : '.');
   });
 }
 /* v3.41: un blocco che il processore non regge (con il suo modello attuale, o il primo algoritmo Studio) e' grigio e non si
@@ -1980,7 +1985,29 @@ function paintAddDsp(root, sel, onOff){
 }
 function closeAdd(){ $('#asheet').classList.add('hid'); }
 $('#asheet').onclick = ev => { if (ev.target.id === 'asheet') closeAdd(); };
+/* v3.44: avviso DSP del pedale (firmware v56l+): il pedale non cambia piu' blocco o qualita' da solo, consiglia */
+let dwSeen = null, dwTimer = 0;
+const BLK_N = ['32', '64', '128'];
+function showDspWarn(d){
+  const el = $('#dspw'); if (!el) return;
+  $('#dspwt').textContent = d.m || 'Processor overload';
+  const bb = $('#dspwb'), cur = PK['blk.size'] ? Math.round(PK['blk.size'].v) : 0;
+  if (d.b >= 0 && d.b !== cur && PK['blk.size']) {
+    bb.textContent = 'Set Block ' + BLK_N[d.b]; bb.classList.remove('hid');
+    bb.onclick = async () => { el.classList.add('hid'); if (await setNow('blk.size', d.b)) toast('Block ' + BLK_N[d.b] + ': a bit more latency, more processor'); };
+  } else bb.classList.add('hid');
+  $('#dspwx').onclick = () => el.classList.add('hid');
+  el.classList.remove('hid');
+  clearTimeout(dwTimer); dwTimer = setTimeout(() => el.classList.add('hid'), 25000);
+  try { parent.studio && parent.studio.dspWarn && parent.studio.dspWarn(d); } catch(e) {}
+}
+let addBusy = false;   /* v3.44: un'aggiunta alla volta (un doppio tocco in piu' non deve aggiungerne due) */
 async function doAdd(){
+  if (addBusy) return;
+  addBusy = true;
+  try { await doAdd0(); } finally { setTimeout(() => { addBusy = false; }, 400); }
+}
+async function doAdd0(){
   if ((addCtx.sel || '').startsWith('stu:')) {          /* v3.27: algoritmo Studio scelto da una categoria */
     const mi = +addCtx.sel.slice(4), sb = stuFree();
     if (!sb) { closeAdd(); return toast('Both Studio FX blocks are already in the chain'); }
@@ -3211,6 +3238,7 @@ async function poll(){
     if (s.sn !== undefined && hasSnap() && s.sn !== SN.act) loadSnaps();
     if (s.eng !== undefined && s.eng !== engCur) { engCur = s.eng; changed = true; }
     if (s.midi !== undefined && MD && (s.midi !== MD.count || MD.ped !== s.ped || MD.learn >= 0)) midiApi('/api/midi');
+    if (s.dw && s.dw.q !== dwSeen) { const first = dwSeen === null; dwSeen = s.dw.q; if (!first || s.dw.a < 60) showDspWarn(s.dw); }
     if (saveWait && s.save !== -1) { saveWait = false; toast(s.save ? 'Settings saved' : 'Save error'); }
     const sig = JSON.stringify([s.v, psCur, engCur, capAct]);
     if (changed || sig !== lastSig) { lastSig = sig; if (!dragging) { refresh(); if (edB) renderEditor(); } }

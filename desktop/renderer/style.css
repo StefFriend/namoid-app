@@ -298,3 +298,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ped.skin .pkn{cursor:ns-resize}
 .ped.skin .pkn:hover{filter:brightness(1.18) drop-shadow(0 0 3px rgba(255,255,255,.35))}
 #ktip{position:fixed;z-index:999;pointer-events:none;padding:4px 8px;border-radius:7px;background:rgba(12,13,16,.92);border:1px solid rgba(255,255,255,.14);color:#fff;font:600 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre}
+
+/* v1.3.7: avviso DSP */
+#sdspw{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);transition:transform .25s;z-index:90;display:flex;gap:10px;align-items:center;max-width:min(760px,92vw);background:#3a2a08;color:#ffe2a8;border:1px solid #b9851f;border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:0 8px 30px #0008}
+#sdspw.on{transform:translate(-50%,0)}
+#sdspw button{flex:none;background:#b9851f;color:#1a1204;border:0;border-radius:8px;padding:6px 10px;font-weight:600;cursor:pointer}#sdspw [data-sx]{background:transparent;color:#ffe2a8}
