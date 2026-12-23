@@ -2432,7 +2432,7 @@ async function savePreset(i, keepName){
   try {
     const d = await getj('/api/psave?s=' + i + '&n=' + encodeURIComponent(n.slice(0, 15)));
     if (d.err) return toast(d.err);
-    PS = d.slots; psCur = d.cur; if (d.free_kb != null) psFree = d.free_kb; closePs(); refresh(); toast('Saved "' + n + '" in slot ' + (i + 1));
+    PS = d.slots; psCur = d.cur; if (d.free_kb != null) psFree = d.free_kb; closePs(); refresh(); toast(d.warn || ('Saved "' + n + '" in slot ' + (i + 1)));
   } catch(e) { toast('Save failed: check the connection'); }
 }
 $('#psupd').onclick = () => savePreset(psCur, true);

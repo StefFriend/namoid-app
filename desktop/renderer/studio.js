@@ -467,7 +467,9 @@ function bindKnob(svg) {
     const ok = () => { const v = parseFloat(i.value); if (isFinite(v)) setTo(v); closeModal(); };
     $('#kok').onclick = ok; $('#kno').onclick = closeModal; i.onkeydown = ev => { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') closeModal(); };
   });
-  svg.addEventListener('keydown', e => { const p = P(), st = p.step > 0 ? p.step : (p.max - p.min) / 100; if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { setTo(p.v + st); e.preventDefault(); } if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { setTo(p.v - st); e.preventDefault(); } });
+  /* 1.3.10: le frecce su una manopola cambiano solo la manopola. Prima arrivavano anche alle scorciatoie della finestra
+     (freccia = preset successivo/precedente): tornando al preset lo si ricaricava dal salvato, modifiche perse */
+  svg.addEventListener('keydown', e => { const p = P(), st = p.step > 0 ? p.step : (p.max - p.min) / 100; if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { setTo(p.v + st); e.preventDefault(); e.stopPropagation(); } if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { setTo(p.v - st); e.preventDefault(); e.stopPropagation(); } });
 }
 function redrawKnob(svg, p) {
   const col = getComputedStyle(svg.closest('.knobs')).getPropertyValue('--c') || 'var(--acc)';
@@ -970,7 +972,7 @@ async function removeSel() {
   sel = null; F.removeBlock(b);
 }
 document.addEventListener('keydown', e => {
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !$('#appview').classList.contains('hid')) return;
+  if (e.defaultPrevented || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !$('#appview').classList.contains('hid')) return;
   const live = !$('#live').classList.contains('hid'), mod = !$('#modal').classList.contains('hid');
   if (e.key === 'Escape') { if (mod) closeModal(); else if (live) liveClose(); else { sel = null; render(); } return; }
   if (mod) return;
