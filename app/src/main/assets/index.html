@@ -2351,14 +2351,14 @@ function switchEngine(to){
 let fsSel = 'A';
 const PSTATE = ['off', 'searching…', 'connecting…', 'connected'];
 let fsPoll = 0;   /* v3.45: con la scheda aperta il segnale si aggiorna ogni 2 s (solo il testo, non tutta la scheda) */
-function fsSigTxt(rs){ return rs ? ' · signal ' + rs + ' dBm (' + (rs >= -70 ? 'good' : rs >= -82 ? 'fair' : rs >= -90 ? 'weak' : 'at the limit') + ')' : ''; }
+function fsSigTxt(rs, ar){ return (rs ? ' · signal ' + rs + ' dBm (' + (rs >= -70 ? 'good' : rs >= -82 ? 'fair' : rs >= -90 ? 'weak' : 'at the limit') + ')' : '') + (rs && ar ? ' · phone ' + ar + ' dBm' : ''); }   /* v3.46: il telefono come termine di paragone */
 function openFs(k){ fsSel = k || 'A'; $('#fsheet').classList.remove('hid'); renderFs(); midiApi('/api/midi');
   clearInterval(fsPoll);
   fsPoll = setInterval(async () => {
     if ($('#fsheet').classList.contains('hid')) { clearInterval(fsPoll); return; }
     if (!MD || MD.ped !== 3) return;
-    try { const d = await getj('/api/midi'); if (d && d.map) { const ch = d.ped !== MD.ped; MD.rssi = d.rssi; MD.rmin = d.rmin; MD.drops = d.drops;
-      if (ch) { MD = d; renderFs(); } else { const e = $('#fssig'); if (e) e.textContent = fsSigTxt(d.ped === 3 ? d.rssi : 0); } } } catch(e) {}
+    try { const d = await getj('/api/midi'); if (d && d.map) { const ch = d.ped !== MD.ped; MD.rssi = d.rssi; MD.rmin = d.rmin; MD.drops = d.drops; MD.arssi = d.arssi;
+      if (ch) { MD = d; renderFs(); } else { const e = $('#fssig'); if (e) e.textContent = fsSigTxt(d.ped === 3 ? d.rssi : 0, d.arssi || 0); } } } catch(e) {}
   }, 2000); }
 function closeFs(){ $('#fsheet').classList.add('hid'); clearInterval(fsPoll); refresh(); }
 $('#fsheet').onclick = ev => { if (ev.target.id === 'fsheet') closeFs(); };
@@ -2375,7 +2375,7 @@ function renderFs(){
     9: ['runs the looper', 'Press: record › play › overdub › play… · double press: stop · hold 1 s: undo (or redo) the last overdub · hold 2.5 s: clear. The loop is recorded after the whole chain, up to about 30 s.']};
   /* v3.45: intensita' del segnale della pedaliera (firmware v56m+), per capire quanta portata resta */
   const rs = MD && MD.ped === 3 && MD.rssi ? MD.rssi : 0;
-  const sig = fsSigTxt(rs);
+  const sig = fsSigTxt(rs, MD && MD.arssi ? MD.arssi : 0);
   let h = '<div class="grab"></div><div class="shd"><div class="tx"><b>Footswitches</b><span class="small mut">' + esc(MD && MD.ped === 3 && MD.pname ? MD.pname : 'Bluetooth footswitch') + ' · ' + esc(pst) + '<span id="fssig">' + esc(sig) + '</span></span></div><button class="close" data-x aria-label="Close">' + svg('close') + '</button></div>' +
     '<div class="pedal">' + G4.map(f => { const c = f.snap !== null ? 'var(--st)' : f.blks.length ? cvar(f.blks[0]) : '#3A404C';
       return '<button class="' + (f.key === fsSel ? 'on' : '') + '" style="--c:' + c + '" data-pk="' + f.key + '" aria-pressed="' + (f.key === fsSel) + '" aria-label="Switch ' + f.key + '"><span class="pl" style="background:' + c + ';box-shadow:0 0 8px ' + c + '"></span><span class="pk"><i></i></span><span class="pn">' + f.key + '</span></button>'; }).join('') + '</div>' +
