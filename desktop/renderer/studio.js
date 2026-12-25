@@ -32,9 +32,13 @@ function dspWarn(d) {
   if (!el) { el = document.createElement('div'); el.id = 'sdspw'; document.body.appendChild(el); }
   const cur = (() => { try { const p = ns().PK['blk.size']; return p ? Math.round(p.v) : 0; } catch (e) { return 0; } })();
   const bl = ['32', '64', '128'];
-  el.innerHTML = '<span>' + esc(d.m || 'Processor overload') + '</span>' + (d.b >= 0 && d.b !== cur ? '<button data-sb>Set Block ' + bl[d.b] + '</button>' : '') + '<button data-sx aria-label="Dismiss">\u2715</button>';
+  const lat = (() => { try { return ns().PK['io.lat'] || null; } catch (e) { return null; } })();   /* v1.3.11: margine Extra (firmware v56p+) */
+  const mgo = !(d.b >= 0 && d.b !== cur) && d.g >= 0 && lat && lat.max >= d.g && Math.round(lat.v) !== d.g;
+  el.innerHTML = '<span>' + esc(d.m || 'Processor overload') + '</span>' + (d.b >= 0 && d.b !== cur ? '<button data-sb>Set Block ' + bl[d.b] + '</button>' : '') +
+    (mgo ? '<button data-sg>Set Margin Extra</button>' : '') + '<button data-sx aria-label="Dismiss">\u2715</button>';
   el.classList.add('on');
   const b = el.querySelector('[data-sb]'); if (b) b.onclick = async () => { el.classList.remove('on'); if (await F.setNow('blk.size', d.b)) toast('Block ' + bl[d.b] + ': a bit more latency, more processor'); };
+  const g = el.querySelector('[data-sg]'); if (g) g.onclick = async () => { el.classList.remove('on'); if (await F.setNow('io.lat', d.g)) toast('Margin Extra: +0.7 ms of latency at block 32, twice the reserve against peaks'); };
   el.querySelector('[data-sx]').onclick = () => el.classList.remove('on');
   clearTimeout(dspWarn.t); dspWarn.t = setTimeout(() => el.classList.remove('on'), 25000);
 }
@@ -861,7 +865,7 @@ async function doSave(i, keep) {
 $('#psave').onclick = saveFlow;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function readPreset(i) {                              // carica un preset per un attimo per leggerlo
-  F.loadPreset(i);
+  F.loadPreset(i, true);                                    // 1.3.11: la conferma per le modifiche non salvate si chiede prima, una volta
   for (let k = 0; k < 40; k++) { await sleep(150); if (ns().psCur === i) break; }
   await sleep(2200);
   const s = ns(), p = (s.PS || [])[i];
@@ -881,9 +885,11 @@ async function showCompare(i, j) {
     modal('<h3>Read the presets first</h3><p>To compare them the Studio has to load ' + miss.map(k => '<b>' + String(k + 1).padStart(2, '0') + ' ' + esc(PS[k].name) + '</b>').join(' and ') + ' for a moment, then it goes back to the current sound' + (UND.u.length ? ' (<b>your unsaved changes would be lost</b>)' : '') + '. Turn the volume down: the sound switches briefly.</p><div class="erow"><button class="btn pri" id="rdok">Read and compare</button><button class="btn" id="rdno">Cancel</button></div>');
     $('#rdno').onclick = closeModal;
     $('#rdok').onclick = async () => {
+      const st = ns().S;
+      if (st && st.dt && !confirm('The current preset has unsaved changes: reading other presets loads them and the changes are lost. Continue?')) { closeModal(); return; }
       const back = ns().psCur; modal('<h3>Reading…</h3><p>Loading the presets one at a time.</p>');
       for (const k of miss) await readPreset(k);
-      if (back >= 0 && back !== ns().psCur) { F.loadPreset(back); await sleep(1500); }
+      if (back >= 0 && back !== ns().psCur) { F.loadPreset(back, true); await sleep(1500); }
       showCompare(i, j);
     };
     return;

@@ -751,6 +751,10 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
     <div class="card">
       <div class="optr"><div class="tx"><b>Theme</b><span>Auto follows the phone</span></div><div class="seg" id="sthm" style="width:200px"><button data-t="auto">Auto</button><button data-t="dark">Dark</button><button data-t="light">Light</button></div></div>
     </div>
+    <div class="card hid" id="cdiag" style="display:flex;flex-direction:column;gap:8px">
+      <div class="tx"><b>Diagnostics</b><span class="small mut" style="display:block">Last restarts of the pedal and why, so a dropout during a gig can be traced</span></div>
+      <div id="sdiag" class="small"></div>
+    </div>
     <div class="card hid" id="st3k" style="display:flex;flex-direction:column;gap:10px">
       <div class="tx"><b>TONE3000</b><span class="small mut" style="display:block">Browse the TONE3000 library of NAM captures and IRs and send them to the pedal from Library › Amps or Cabs.</span></div>
       <input id="t3kid" placeholder="TONE3000 publishable key" autocomplete="off" spellcheck="false" style="height:44px;border-radius:12px;padding:0 12px;background:var(--s3);border:1px solid var(--line);color:var(--fg);font-size:14px">
@@ -1339,7 +1343,13 @@ function bankRange(){ const N = PSN(); if (N <= PB) return [0, N]; if (psBank < 
 function freeNote(){ return psFree >= 0 ? '<span class="note">' + PS.filter(Boolean).length + ' of ' + PSN() + ' slots used · about ' + psFree + ' KB of preset memory free</span>' : ''; }
 /* v55b: doppio tocco su uno slot vuoto: catena vuota pronta da salvare li' */
 async function newPreset(i){ try { const d = await getj('/api/pnew?s=' + i); if (d.err) toast(d.err); else { psCur = i; toast('Empty chain · slot ' + (i + 1)); setTimeout(reload, 400); } } catch(e) {} }
-async function loadPreset(i){ if (i < 0) return toast('No presets stored'); try { const d = await getj('/api/pload?s=' + i); if (d.err) toast(d.err); else { psCur = i; setTimeout(reload, 400); } } catch(e) {} }
+/* v3.48: con modifiche non salvate (firmware v56p+) si chiede prima di caricare: caricare un preset, anche lo stesso,
+   rilegge la versione salvata */
+function dropOk(i){
+  if (!S || !S.dt) return true;
+  return confirm(i === psCur ? 'Reload the saved version of this preset? Your unsaved changes will be lost.' : 'Load another preset? Your unsaved changes to this one will be lost.');
+}
+async function loadPreset(i, force){ if (i < 0) return toast('No presets stored'); if (!force && !dropOk(i)) return; try { const d = await getj('/api/pload?s=' + i); if (d.err) toast(d.err); else { psCur = i; setTimeout(reload, 400); } } catch(e) {} }
 $('#pprev').onclick = () => loadPreset(nextSlot(-1));
 $('#pnext').onclick = () => loadPreset(nextSlot(1));
 $('#pname').onclick = () => openPresets('load');
@@ -1992,9 +2002,13 @@ function showDspWarn(d){
   const el = $('#dspw'); if (!el) return;
   $('#dspwt').textContent = d.m || 'Processor overload';
   const bb = $('#dspwb'), cur = PK['blk.size'] ? Math.round(PK['blk.size'].v) : 0;
+  const mg = PK['io.lat'] ? Math.round(PK['io.lat'].v) : 0;
   if (d.b >= 0 && d.b !== cur && PK['blk.size']) {
     bb.textContent = 'Set Block ' + BLK_N[d.b]; bb.classList.remove('hid');
     bb.onclick = async () => { el.classList.add('hid'); if (await setNow('blk.size', d.b)) toast('Block ' + BLK_N[d.b] + ': a bit more latency, more processor'); };
+  } else if (d.g >= 0 && d.g !== mg && PK['io.lat'] && PK['io.lat'].max >= d.g) {   /* v3.48: margine Extra (firmware v56p+) */
+    bb.textContent = 'Set Margin Extra'; bb.classList.remove('hid');
+    bb.onclick = async () => { el.classList.add('hid'); if (await setNow('io.lat', d.g)) toast('Margin Extra: +0.7 ms of latency at block 32, twice the reserve against peaks'); };
   } else bb.classList.add('hid');
   $('#dspwx').onclick = () => el.classList.add('hid');
   el.classList.remove('hid');
@@ -3008,7 +3022,8 @@ function renderSetup(){
     $('#sblk').querySelectorAll('button').forEach(b => b.onclick = () => setv('blk.size', +b.dataset.v));
     $('#rblk').textContent = bs.n[Math.round(bs.v)];
   }
-  segFor('#slat', 'io.lat', ['Normal', 'Safe (+1 block)']);
+  loadDiag();
+  segFor('#slat', 'io.lat', PK['io.lat'] && PK['io.lat'].max >= 2 ? ['Normal', 'Safe', 'Extra'] : ['Normal', 'Safe (+1 block)']);   /* v3.48: Extra = +2 blocks */
   segFor('#sdisp', 'ui.disp', ['Big', 'Detailed']);
   segFor('#sdark', 'ui.dark', ['On', 'Off']);
   $('#sdarkr').classList.toggle('hid', !PK['ui.dark']);
@@ -3042,6 +3057,25 @@ $('#shum').onclick = () => { const p = PK['io.hum']; if (p) setv('io.hum', p.v >
 $('#rmains').querySelectorAll('[data-mains]').forEach(b => b.onclick = () => setv('io.mains', +b.dataset.mains));
 /* ---- scheda audio USB (firmware v53e): accesa o spenta dal riavvio, il resto subito ---- */
 let USB = null;
+/* v3.48: riavvii con la causa, ultimo crash, prova dei denormali, costi DSP imparati (firmware v56p+) */
+let DIAG = null, diagT = 0;
+const fmtDur = s => s < 0 ? 'unknown time' : (s < 90 ? s + ' s' : (s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'));
+async function loadDiag(){
+  if (Date.now() - diagT < 15000) return renderDiag();
+  diagT = Date.now();
+  try { DIAG = await getj('/api/diag'); } catch(e) { DIAG = null; }
+  renderDiag();
+}
+function renderDiag(){
+  const c = $('#cdiag'); if (!c) return;
+  if (!DIAG || !DIAG.resets) { c.classList.add('hid'); return; }
+  c.classList.remove('hid');
+  const rs = DIAG.resets.map((r, i) => '<li>' + (i === 0 ? '<b>This start</b>: ' : '') + esc(r.r) + (r.up >= 0 ? ' after ' + fmtDur(r.up) : '') + ' <span class="mut">(' + esc(r.v) + ')</span></li>').join('');
+  const dn = DIAG.dn ? DIAG.dd / DIAG.dn : 0;
+  put($('#sdiag'), '<ul style="margin:0;padding-left:18px">' + rs + '</ul>' +
+    (DIAG.crash ? '<div class="mut" style="margin-top:6px">Last crash: ' + esc(DIAG.crash) + '</div>' : '') +
+    '<div class="mut" style="margin-top:6px">Up ' + fmtDur(DIAG.up) + ' · learned DSP costs: ' + DIAG.lc + (dn ? ' · denormal numbers ' + (dn > 1.5 ? '<b>slow (x' + dn.toFixed(1) + ')</b>' : 'not slower') : '') + '</div>');
+}
 async function loadUsb(){ try { USB = await getj('/api/usb'); if (view === 'setup' && !dragging) renderUsb(); } catch(e) {} }
 function renderUsb(){
   const uo = PK['usb.on'];
@@ -3233,17 +3267,20 @@ async function reload(){
     refresh(); if (edB && !dragging) renderEditor(); } catch(e) {}
 }
 let fails = 0, pollN = 0, lastSig = '';
+let stH = 0;
 async function poll(){
   try {
-    const s = await getj('/api/state'); S = s; fails = 0;
+    const s = await getj('/api/state' + (stH ? '?h=' + stH : '')); S = s; fails = 0;   /* v3.48: h = impronta dei valori (firmware v56p+) */
     if (!APP) { $('#cled').className = 'led on'; $('#ctext').textContent = 'Wi-Fi'; }
     meter('#min', '#nin', s.in); meter('#mout', '#nout', s.out);
     $('#bmute').classList.toggle('on', !!s.mute); $('#bmute').setAttribute('aria-pressed', !!s.mute); $('#mutet').textContent = s.mute ? 'Muted' : 'Mute';
     $('#dsp').textContent = s.dsp + '%'; $('#rdsp').textContent = s.dsp + '%';
     $('#rbar').style.width = Math.min(100, s.dsp) + '%'; $('#rbar').classList.toggle('hot', s.dsp > 95);
     let changed = false;
-    if (s.np !== P.length || (s.lv !== undefined && s.lv !== LV)) { await reload(); changed = true; }
-    else s.v.forEach((v, i) => { const p = P[i]; if (p && p.v !== v && dragging !== p.k && !(p.k in pending) && !fresh(p.k)) { p.v = v; changed = true; } });
+    let skipped = false;
+    if (s.np !== P.length || (s.lv !== undefined && s.lv !== LV)) { await reload(); changed = true; skipped = true; }
+    else if (s.v) s.v.forEach((v, i) => { const p = P[i]; if (p && p.v !== v) { if (dragging !== p.k && !(p.k in pending) && !fresh(p.k)) { p.v = v; changed = true; } else skipped = true; } });
+    stH = s.h && !skipped ? s.h : 0;                     /* un valore non preso (lo si sta toccando): la prossima volta tutti */
     if (s.cap && (s.cap.act !== capAct || s.cap.st !== capInfo.st || s.cap.lite !== capInfo.lite)) { loadCaps(); }
     else if (s.cap2 && (s.cap2.act !== capInfo.active2 || s.cap2.st !== capInfo.st2)) { loadCaps(); }
     if (s.ps !== undefined && s.ps !== psCur) { psCur = s.ps; kept.clear(); changed = true; loadSnaps(); }
@@ -3252,7 +3289,7 @@ async function poll(){
     if (s.midi !== undefined && MD && (s.midi !== MD.count || MD.ped !== s.ped || MD.learn >= 0)) midiApi('/api/midi');
     if (s.dw && s.dw.q !== dwSeen) { const first = dwSeen === null; dwSeen = s.dw.q; if (!first || s.dw.a < 60) showDspWarn(s.dw); }
     if (saveWait && s.save !== -1) { saveWait = false; toast(s.save ? 'Settings saved' : 'Save error'); }
-    const sig = JSON.stringify([s.v, psCur, engCur, capAct]);
+    const sig = JSON.stringify([s.h || s.v, psCur, engCur, capAct]);
     if (changed || sig !== lastSig) { lastSig = sig; if (!dragging) { refresh(); if (edB) renderEditor(); } }
     if (view === 'setup' && PK['usb.on'] && pollN % 4 === 0) loadUsb();
     if (++pollN % 3 === 0 && !tOpen) { try { const t = await getj('/api/tuner'); if (t.on) openTuner(true); tref = Math.round(t.ref); } catch(e) {} }
