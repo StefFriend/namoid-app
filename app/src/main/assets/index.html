@@ -218,7 +218,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .edped svg{filter:drop-shadow(0 10px 14px rgba(0,0,0,.5));transition:transform .12s}
 .edped:active svg{transform:translateY(2px) scale(.985)}
 .edped.off svg{filter:grayscale(.8) brightness(.55) drop-shadow(0 8px 10px rgba(0,0,0,.45))}
-.cst{font-style:normal;font-size:10.5px;font-weight:600;opacity:.6;margin-left:6px;font-variant-numeric:tabular-nums}
+.cst{font-style:normal;font-size:10.5px;font-weight:600;opacity:.6;margin-left:6px;font-variant-numeric:tabular-nums;display:inline-block;min-width:3.6ch;text-align:right}
+.cst.ph{visibility:hidden}
 .cst.hot{color:var(--warn,#E8A33D);opacity:1}.cst.over{color:var(--bad,#E5484D);opacity:1}
 .chip{height:36px;min-height:36px;padding:0 12px;border-radius:10px;font-size:13px;background:var(--s2);color:var(--fg)}
 .chip.on{background:var(--c,var(--fg));border-color:var(--c,var(--fg));color:var(--onacc);font-weight:700}
@@ -1015,30 +1016,41 @@ function blockSub(b){
   return [short(b)].concat(k.slice(0, 1)).join(' · ');
 }
 
-/* invio dei valori: al massimo ~16 richieste al secondo, le piu' recenti vincono */
+/* invio dei valori: una richiesta alla volta, i valori piu' recenti vincono. v3.49: prima partiva un invio ogni
+   60 ms anche con la risposta precedente ancora in viaggio; col Bluetooth (una richiesta alla volta, scambi ogni
+   30-50 ms) la coda cresceva e il pedale applicava i valori in ritardo: cursori fermi che poi saltavano */
+let flushing = false, inflightK = null, lastSend = 0;
 function send(k, v){
-  pending[k] = v; touched[k] = Date.now();
-  if (timer) return;
-  timer = setTimeout(flush, 60);
+  pending[k] = v; touched[k] = Date.now(); lastSend = Date.now();
+  if (timer || flushing) return;                     /* se una richiesta e' in viaggio, il valore parte appena torna */
+  timer = setTimeout(flush, APP ? 40 : 30);
 }
 /* dopo un comando, per un attimo lo stato letto dal pedale non vince sul valore appena impostato:
    una lettura partita prima del comando lo riportava indietro (blocco acceso, spento, poi di nuovo acceso) */
 const touched = {};
 const GRACE = APP ? 1600 : 900;
-const fresh = k => Date.now() - (touched[k] || 0) < GRACE;
+const fresh = k => Date.now() - (touched[k] || 0) < GRACE || k in pending || k === inflightK;
 async function flush(){
   timer = null;
-  const items = Object.entries(pending); pending = {};
-  for (const [k, v] of items){
-    try {
-      touched[k] = Date.now();
-      const r = await getj('/api/set?k=' + encodeURIComponent(k) + '&v=' + v);
-      touched[k] = Date.now();
-      const p = PK[k];
-      if (r.err){ toast(r.err); if (p) { p.v = r.v; refresh(); } }
-      if (p && (p.t === 'model' || p.t === 'route' || p.t === 'lane' || k === 'amp2.on')) await reload();
-    } catch(e) {}
-  }
+  if (flushing) return;
+  flushing = true;
+  try {
+    for (let n = 0; n < 1000 && Object.keys(pending).length; n++) {
+      const items = Object.entries(pending); pending = {};
+      for (const [k, v] of items){
+        inflightK = k;
+        try {
+          touched[k] = Date.now();
+          const r = await getj('/api/set?k=' + encodeURIComponent(k) + '&v=' + v);
+          touched[k] = Date.now();
+          const p = PK[k];
+          if (r.err){ toast(r.err); if (p && !(k in pending)) { p.v = r.v; refresh(); if (edB && p.t === 'model') renderEditor(); } }
+          else if (p && p.t === 'model') { const bk = k.split('.')[0]; if (COST[bk]) COST[bk].t = 0; await reloadBlock(bk); }   /* v3.49: solo il blocco */
+          if (p && (p.t === 'route' || p.t === 'lane' || k === 'amp2.on' || (p.t === 'model' && r.err))) await reload();
+        } catch(e) {}
+      }
+    }
+  } finally { flushing = false; inflightK = null; }
 }
 function setv(k, v){ const p = PK[k]; if (!p) return; p.v = v; touched[k] = Date.now(); if (/\.on$/.test(k)) { const b = k.split('.')[0]; if (v > 0.5 && useP(b)) useP(b).v = 1; if (v < 0.5) kept.add(b); } send(k, v); refresh(); }
 async function setNow(k, v){
@@ -1805,9 +1817,8 @@ const PREVM = {};
 function noteModel(b, from, to){ if (from !== to) PREVM[b] = from; }
 function abSwap(b){
   const p = PK[b + '.model'], pm = PREVM[b]; if (!p || pm == null) return;
-  const cur = Math.round(p.v); PREVM[b] = cur; setv(b + '.model', pm);
+  const cur = Math.round(p.v); PREVM[b] = cur; markModel(b, pm); setv(b + '.model', pm);
   toast((p.n && p.n[pm] ? p.n[pm] : 'Model ' + (pm + 1)) + (p.n && p.n[cur] ? '  (A/B with ' + p.n[cur] + ')' : ''));
-  renderEditor();
 }
 /* v3.37: carico del processore previsto per ogni modello (firmware v55t: /api/cost). Sui firmware vecchi non compare */
 const COST = {};
@@ -1816,6 +1827,14 @@ async function costOf(b){
   try { const d = await getj('/api/cost?b=' + b); if (!d || !Array.isArray(d.m)) return null; COST[b] = { t: Date.now(), d }; return d; } catch(e) { return null; }
 }
 const costCls = (v, cap) => v > cap ? 'over' : v > cap - 10 ? 'hot' : '';
+/* v3.49: percentuale e nota scritte gia' nel disegno (anche se vecchie) con il loro posto riservato: prima arrivavano
+   dopo, allargavano i pulsanti dei modelli (che andavano a capo) e la nota spingeva giu' tutto il resto */
+function costTag(b, i){
+  const c = COST[b], v = c && c.d && c.d.m ? c.d.m[i] : null;
+  if (v == null) return '<i class="cst ph">00%</i>';
+  return '<i class="cst ' + costCls(v, c.d.cap) + '" title="' + (v > c.d.cap ? 'Over the processor limit: the pedal refuses it' : 'Processor with this model') + '">' + v + '%</i>';
+}
+const costNoteTxt = d => d ? '% = processor with that model (now ' + d.now + '%, limit ' + d.cap + '%).' : '% = processor with that model.';
 async function paintCosts(root, b){
   const d = await costOf(b); if (!d || !root.isConnected || edB !== b) return;
   root.querySelectorAll('[data-k="' + b + '.model"][data-v], [data-mx="n"][data-v]').forEach(e => {
@@ -1824,8 +1843,13 @@ async function paintCosts(root, b){
     i.className = 'cst ' + costCls(v, d.cap); i.textContent = v + '%';
     i.title = v > d.cap ? 'Over the processor limit: the pedal refuses it' : 'Processor with this model';
   });
-  const mo = root.querySelector('.models');
-  if (mo && !root.querySelector('.cstn')) mo.insertAdjacentHTML('afterend', '<span class="note cstn">% = processor with that model (now ' + d.now + '%, limit ' + d.cap + '%).</span>');
+  const n = root.querySelector('.cstn'); if (n) n.textContent = costNoteTxt(d);
+}
+/* v3.49: modello scelto segnato subito, senza ridisegnare (le manopole nuove arrivano con il blocco riletto) */
+function markModel(b, i){
+  const E = $('#ein'); if (!E) return;
+  E.querySelectorAll('button[data-k="' + b + '.model"]').forEach(x => x.classList.toggle('on', +x.dataset.v === i));
+  E.querySelectorAll('button[data-mx]').forEach(x => x.classList.toggle('on', x.dataset.mx === (isStu(b) ? 's' : 'n') && +x.dataset.v === i));
 }
 
 /* ===================== aggiunta di un blocco ===================== */
@@ -1899,8 +1923,8 @@ async function swapBlock(from, to, mi){
   } catch(e) { toast('Not changed: check the connection'); }
 }
 async function pickModel(b, kind, i){
-  if (kind === 'n' && !isStu(b)) { if (PK[b + '.model']) noteModel(b, Math.round(PK[b + '.model'].v), i); setv(b + '.model', i); return renderEditor(); }
-  if (kind === 's' && isStu(b)) { setv(b + '.model', i); return renderEditor(); }
+  if (kind === 'n' && !isStu(b)) { if (PK[b + '.model']) noteModel(b, Math.round(PK[b + '.model'].v), i); markModel(b, i); setv(b + '.model', i); return; }
+  if (kind === 's' && isStu(b)) { markModel(b, i); setv(b + '.model', i); return; }
   if (kind === 's') { const sb = stuFree(); if (!sb) return toast('Two studio-quality (*) effects are already in use'); return swapBlock(b, sb, i); }
   const f = stuFam(b), nb = [f, f + '2'].find(x => hasBlk(x) && !inChain(x));
   if (!nb) return toast('Both ' + BLK[f].name + ' blocks are already in the chain');
@@ -2051,7 +2075,7 @@ async function doAdd0(){
 /* ===================== editor di un blocco ===================== */
 let edB = null, edTab = 'sound';
 function openEditor(b, tab){ edB = b; edTab = tab || 'sound'; $('#esheet').classList.remove('hid'); renderEditor(); }
-function closeEditor(){ $('#esheet').classList.add('hid'); edB = null; refresh(); }
+function closeEditor(){ $('#esheet').classList.add('hid'); edB = null; const E = $('#ein'); E.style.minHeight = ''; delete E.dataset.blk; refresh(); }
 $('#esheet').onclick = ev => { if (ev.target.id === 'esheet') closeEditor(); };
 function tabsFor(b){
   const t = [['sound', 'Sound']];
@@ -2105,21 +2129,24 @@ function renderEditor(){
     const pm = PREVM[b], hasAB = mp && mp.n && pm != null && pm !== Math.round(mp.v) && mp.n[pm];
     if (on && b !== 'amp' && isOn(b)) h += '<div class="abrow"><button class="hbtn" id="ehold">Hold to hear without</button>' +
       (hasAB ? '<button class="hbtn" id="eab" title="Switch between the last two models">A/B · ' + esc(mp.n[pm]) + '</button>' : '<span class="small mut">Pick another model, then A/B switches between the two</span>') + '</div>';
-    const chipsOf = (ix) => ix.map(i => '<button class="chip' + (Math.round(mp.v) === i ? ' on' : '') + '" data-k="' + mp.k + '" data-v="' + i + '">' + esc(mp.n[i]) + '</button>').join('');
+    const ct = !isStu(b);
+    const chipsOf = (ix) => ix.map(i => '<button class="chip' + (Math.round(mp.v) === i ? ' on' : '') + '" data-k="' + mp.k + '" data-v="' + i + '">' + esc(mp.n[i]) + (ct ? costTag(b, i) : '') + '</button>').join('');
     if (mp && (b === 'acou' || b === 'acou2') && mp.n.length > PK_AC){
       /* Pickup sim: prima le acustiche (piezo), poi i pickup elettrici */
       const all = mp.n.map((_, i) => i), isB = i => mp.n[i] === 'Bass' || mp.n[i] === 'Acoustic Bass', bs = all.filter(isB);
       h += '<div class="segw"><span>Electric pickups</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(all.slice(PK_AC).filter(i => !isB(i))) + '</div></div>' +
            '<div class="segw"><span>Acoustic, through its piezo</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(all.slice(0, PK_AC)) + '</div></div>' +
-           (bs.length ? '<div class="segw"><span>Bass (pick the type with the Bass control; set Source to your bass pickup)</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(bs) + '</div></div>' : '');
+           (bs.length ? '<div class="segw"><span>Bass (pick the type with the Bass control; set Source to your bass pickup)</span><div class="models" style="--c:' + cvar(b) + '">' + chipsOf(bs) + '</div></div>' : '') +
+           '<span class="note cstn">' + costNoteTxt(COST[b] && COST[b].d) + '</span>';
     } else if (mp && (isStu(b) || STU_FAM.includes(famKey(b))) && PK['stu.model'] && PK['stu.model'].n) {
       /* v3.28: modelli del blocco + algoritmi Studio della stessa famiglia (*: qualita' superiore, piu' DSP) */
       const f = famKey(b), nb = isStu(b) ? f : b, np = PK[nb + '.model'], sp = PK['stu.model'], cur = Math.round(mp.v);
-      const ch = (kind, i, nm, on) => '<button class="chip' + (on ? ' on' : '') + '" data-mx="' + kind + '" data-v="' + i + '">' + esc(nm) + '</button>';
+      const ch = (kind, i, nm, on) => '<button class="chip' + (on ? ' on' : '') + '" data-mx="' + kind + '" data-v="' + i + '">' + esc(nm) + (kind === 'n' && !isStu(b) ? costTag(b, i) : '') + '</button>';
       const nn = np && np.n ? np.n.map((n, i) => ch('n', i, n, !isStu(b) && cur === i)).join('') : '';
       const ss = STU_FAM.map((x, i) => x === f ? ch('s', i, sp.n[i] + ' *', isStu(b) && cur === i) : '').join('');
-      h += '<div class="models" style="--c:' + cvar(b) + '">' + nn + ss + '</div><span class="note">* Studio quality: a richer algorithm that uses more of the processor (at most two in a preset).</span>';
-    } else if (mp) h += '<div class="models" style="--c:' + cvar(b) + '">' + chipsOf(mp.n.map((_, i) => i)) + '</div>';
+      h += '<div class="models" style="--c:' + cvar(b) + '">' + nn + ss + '</div>' + (isStu(b) ? '' : '<span class="note cstn">' + costNoteTxt(COST[b] && COST[b].d) + '</span>') +
+        '<span class="note">* Studio quality: a richer algorithm that uses more of the processor (at most two in a preset).</span>';
+    } else if (mp) h += '<div class="models" style="--c:' + cvar(b) + '">' + chipsOf(mp.n.map((_, i) => i)) + '</div><span class="note cstn">' + costNoteTxt(COST[b] && COST[b].d) + '</span>';
     /* v3.42: punti di partenza del modello attivo (fxpresets.js): un tocco imposta tutte le sue manopole */
     const fxl = fxpList(b);
     if (fxl) { const cur = fxpCur(b, fxl);
@@ -2213,14 +2240,25 @@ function renderEditor(){
     }
   }
   if ((b !== 'amp' || useP('amp')) && !ddiOn()) h += '<button class="danger" data-rm>' + (b === 'amp2' ? 'Remove this amp' : b === 'amp' ? 'Remove the NAM amp from the chain' : 'Remove from the chain') + '</button>';
+  /* v3.49: il pannello e' ancorato in basso: ogni modello con piu' o meno manopole lo faceva saltare (e la lista dei
+     modelli con lui). Sullo stesso blocco non si abbassa piu' e resta dov'era lo scorrimento */
+  const sameB = E.dataset.blk === b, top = sameB ? E.scrollTop : 0;
+  if (sameB) E.style.minHeight = Math.max(parseFloat(E.style.minHeight) || 0, E.offsetHeight) + 'px';
+  else { E.style.minHeight = ''; E.dataset.blk = b; }
   E.innerHTML = h;
+  if (sameB) E.scrollTop = top;
   if (edTab === 'sound' && !isStu(b) && modelP(b)) paintCosts(E, b);
   E.querySelector('[data-x]').onclick = closeEditor;
   E.querySelectorAll('[data-t]').forEach(e => e.onclick = () => { edTab = e.dataset.t; renderEditor(); });
   E.querySelectorAll('.knob').forEach(el => { knobSet(el, PK[el.dataset.k]); bindKnob(el); });
   E.querySelectorAll('[data-fxp]').forEach(e => e.onclick = () => applyFxp(b, +e.dataset.fxp));
   E.querySelectorAll('[data-tog]').forEach(e => e.onclick = () => { const p = onP(b); setv(p.k, p.v > 0.5 ? 0 : 1); renderEditor(); });
-  E.querySelectorAll('button[data-k]').forEach(e => e.onclick = () => { if (e.dataset.k === b + '.model' && PK[e.dataset.k]) noteModel(b, Math.round(PK[e.dataset.k].v), +e.dataset.v); setv(e.dataset.k, +e.dataset.v); renderEditor(); });
+  E.querySelectorAll('button[data-k]').forEach(e => e.onclick = () => {
+    if (e.dataset.k === b + '.model' && PK[e.dataset.k]) {
+      const to = +e.dataset.v, cur = Math.round(PK[e.dataset.k].v); if (to === cur) return;
+      noteModel(b, cur, to); markModel(b, to); setv(e.dataset.k, to); return;
+    }
+    setv(e.dataset.k, +e.dataset.v); renderEditor(); });
   const eh = E.querySelector('#ehold');
   if (eh) {
     let held = false;
@@ -3074,7 +3112,23 @@ function renderDiag(){
   const dn = DIAG.dn ? DIAG.dd / DIAG.dn : 0;
   put($('#sdiag'), '<ul style="margin:0;padding-left:18px">' + rs + '</ul>' +
     (DIAG.crash ? '<div class="mut" style="margin-top:6px">Last crash: ' + esc(DIAG.crash) + '</div>' : '') +
-    '<div class="mut" style="margin-top:6px">Up ' + fmtDur(DIAG.up) + ' · learned DSP costs: ' + DIAG.lc + (dn ? ' · denormal numbers ' + (dn > 1.5 ? '<b>slow (x' + dn.toFixed(1) + ')</b>' : 'not slower') : '') + '</div>');
+    '<div class="mut" style="margin-top:6px">Up ' + fmtDur(DIAG.up) + ' · learned DSP costs: ' + DIAG.lc + (dn ? ' · denormal numbers ' + (dn > 1.5 ? '<b>slow (x' + dn.toFixed(1) + ')</b>' : 'not slower') : '') + '</div>' +
+    glogHTML(DIAG.gl));
+}
+/* v3.49: glitch registrati dal pedale (firmware v56r) con la causa: dopo aver suonato si vede da dove vengono */
+function glogHTML(g){
+  if (!g || !Array.isArray(g.e)) return '';
+  const CZ = ['processor', 'saving', 'Bluetooth', 'sound change', 'app traffic'], KD = ['', 'gap', 'skipped block', 'overload', 'input lost'];
+  const bt = f => [f & 1 ? 'app on' : '', f & 2 ? 'footswitch on' : '', f & 4 ? 'footswitch searching' : ''].filter(Boolean).join(', ');
+  const cz = (g.cz || []).map((n, i) => n ? CZ[i] + ' ' + n : '').filter(Boolean).join(' · ');
+  let h = '<div style="margin-top:8px"><b>Audio glitches since start: ' + (g.c != null ? g.c : g.n) + '</b>' + (cz ? '<div class="mut">' + esc(cz) + '</div>' : '') + '</div>';
+  if (g.e.length) h += '<ul style="margin:4px 0 0;padding-left:18px">' + g.e.slice(0, 12).map(e => {
+    const [ago, kd, c, load, blk, fl, cnt, dur] = e;
+    const b = blk === 'core0' ? 'core 0 (amp side)' : blk && BLK[blk] ? BLK[blk].name : blk;
+    return '<li>' + esc(fmtDur(ago)) + ' ago: ' + esc(KD[kd] || '?') + (cnt > 1 ? ' ×' + cnt + (dur ? ' in ' + esc(fmtDur(dur)) : '') : '') + ', <b>' + esc(CZ[c] || '?') + '</b>' +
+      (load ? ' · ' + load + ' µs' + (b ? ' (slowest: ' + esc(b) + ')' : '') : '') + (bt(fl) ? ' <span class="mut">· ' + esc(bt(fl)) + '</span>' : '') + '</li>';
+  }).join('') + '</ul>';
+  return h;
 }
 async function loadUsb(){ try { USB = await getj('/api/usb'); if (view === 'setup' && !dragging) renderUsb(); } catch(e) {} }
 function renderUsb(){
@@ -3261,14 +3315,49 @@ function refresh(){
   else if (view === 'setup') renderSetup();
   if (!$('#psheet').classList.contains('hid')) renderPsheet();
 }
-async function reload(){
-  try { const d = await getj('/api/params'); G = d.groups; P = d.params; PK = {}; P.forEach(p => PK[p.k] = p); syncDdiOnly(); syncStu();
-    ORD = Array.isArray(d.order) ? d.order : []; PAIRS = Array.isArray(d.pairs) ? d.pairs : []; if (d.lv !== undefined) LV = d.lv;
-    refresh(); if (edB && !dragging) renderEditor(); } catch(e) {}
+/* v3.49: una sola lettura della lista alla volta (prima un cambio di modello la faceva partire due volte: dopo
+   l'invio e al controllo successivo, 41 KB ciascuna, 1-3 s col Bluetooth) */
+let reloading = null;
+function reload(){ if (!reloading) reloading = reload0().finally(() => { reloading = null; }); return reloading; }
+/* valori che si stanno toccando: la lista appena letta non li riporta indietro */
+function keepTouched(){ const k = {}; P.forEach(p => { if (dragging === p.k || fresh(p.k)) k[p.k] = p.v; }); return k; }
+function applyParams(d){
+  const keep = keepTouched();
+  G = d.groups; P = d.params; PK = {}; P.forEach(p => PK[p.k] = p);
+  for (const k in keep) if (PK[k]) PK[k].v = keep[k];
+  syncDdiOnly(); syncStu();
+  ORD = Array.isArray(d.order) ? d.order : []; PAIRS = Array.isArray(d.pairs) ? d.pairs : []; if (d.lv !== undefined) LV = d.lv;
+  refresh(); if (edB && !dragging) renderEditor();
+}
+async function reload0(){
+  try { const d = await getj('/api/params'); if (d && Array.isArray(d.params)) applyParams(d); } catch(e) {}
+}
+/* v3.49: dopo un cambio di modello si rilegge solo quel blocco (firmware v56r: /api/params?b=, ~2 KB invece di 41).
+   Se il resto della lista non torna (posizioni, numero), o il firmware e' piu' vecchio, si rilegge tutto */
+async function reloadBlock(b){
+  if (reloading) return reloading;
+  try {
+    const d = await getj('/api/params?b=' + encodeURIComponent(b));
+    if (d && Array.isArray(d.groups)) return applyParams(d);          /* firmware vecchio: e' gia' la lista intera */
+    if (!d || !Array.isArray(d.params) || d.i0 == null || d.g == null) return reload();
+    const i0 = P.findIndex(p => p.g === d.g);
+    let n = 0; while (i0 >= 0 && i0 + n < P.length && P[i0 + n].g === d.g) n++;
+    if (i0 !== d.i0 || P.length - n + d.params.length !== d.np || d.params.some(p => p.g !== d.g)) return reload();
+    const keep = keepTouched();
+    P.splice(i0, n, ...d.params);
+    PK = {}; P.forEach(p => PK[p.k] = p);
+    for (const k in keep) if (PK[k]) PK[k].v = keep[k];
+    syncDdiOnly(); syncStu();
+    if (Array.isArray(d.order)) ORD = d.order;
+    if (Array.isArray(d.pairs)) PAIRS = d.pairs;
+    if (d.lv !== undefined) LV = d.lv;
+    refresh(); if (edB && !dragging) renderEditor();
+  } catch(e) { return reload(); }
 }
 let fails = 0, pollN = 0, lastSig = '';
 let stH = 0;
 async function poll(){
+  if (flushing || timer || reloading || Date.now() - lastSend < 250) { setTimeout(poll, 200); return; }   /* v3.49 */
   try {
     const s = await getj('/api/state' + (stH ? '?h=' + stH : '')); S = s; fails = 0;   /* v3.48: h = impronta dei valori (firmware v56p+) */
     if (!APP) { $('#cled').className = 'led on'; $('#ctext').textContent = 'Wi-Fi'; }
