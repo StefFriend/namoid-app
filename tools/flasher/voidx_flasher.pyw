@@ -102,6 +102,12 @@ def is_blank(data):
     return all(b == 0xFF for b in data[:4096])
 
 
+def ver_key(v):
+    """'v56t' -> (56, 't'); versioni non riconosciute -> None"""
+    m = re.match(r"v?(\d+)([a-z]*)", str(v or "").strip().lower())
+    return (int(m.group(1)), m.group(2)) if m else None
+
+
 def check_plan(img, part):
     """Raises ValueError if img (inspect_image result) cannot go into part."""
     if part["type"] != 0:
@@ -187,9 +193,15 @@ def read_pedal(port, log):
             esp = detect_chip(port, 115200, "default_reset", False, 7)
             if esp.CHIP_NAME != "ESP32-S3":
                 raise RuntimeError("this is a %s, not the pedal's ESP32-S3" % esp.CHIP_NAME)
+            try:
+                mac = ":".join("%02X" % x for x in esp.read_mac())
+            except Exception:
+                mac = ""
             esp = esp.run_stub()
             esp.change_baud(BAUD)
             parts = parse_ptable(esp.read_flash(PT_ADDR, PT_LEN))
+            for p in parts:
+                p["mac"] = mac
             for p in app_parts(parts):
                 h = esp.read_flash(p["offset"], 0x100)
                 if is_blank(h):
@@ -260,6 +272,15 @@ def gui():
     port_cb.grid(row=0, column=1, sticky="ew", padx=6)
     ports = []
 
+    def forget_table(*_):
+        # the partition table belongs to the pedal it was read from: another port can be another pedal (original
+        # VoidX: ota_0 at 0x220000, Namoid: 0xA0000), so it must be read again
+        if st.get("parts"):
+            st["parts"] = None
+            part_cb["values"] = []
+            part_cb.set("")
+            log("Port changed: press Read pedal (or Install reads it again).")
+
     def refresh_ports():
         nonlocal ports
         ports = list_ports()
@@ -267,7 +288,9 @@ def gui():
         if ports:
             best = next((i for i, (_, d) in enumerate(ports) if "ESP32" in d or "USB-serial" in d), 0)
             port_cb.current(best)
+        forget_table()
     ttk.Button(frm, text="Refresh", command=refresh_ports).grid(row=0, column=2)
+    port_cb.bind("<<ComboboxSelected>>", forget_table)
 
     ttk.Label(frm, text="2. Firmware").grid(row=1, column=0, sticky="w", pady=6)
     file_lbl = ttk.Label(frm, text="no file chosen", foreground="#666")
@@ -322,11 +345,20 @@ def gui():
         else:
             part_cb.set("")
 
+    def lock(on):
+        for w in (go_btn, port_cb, part_cb, choose_btn):
+            try:
+                w.state(["disabled"] if on else ["!disabled"])
+            except Exception:
+                pass
+        if not on:
+            port_cb.state(["readonly"]); part_cb.state(["readonly"])
+
     def worker(fn):
         if st["busy"]:
             return
         st["busy"] = True
-        go_btn.state(["disabled"])
+        lock(True)
 
         def t():
             try:
@@ -336,7 +368,7 @@ def gui():
                 root.after(0, lambda: messagebox.showerror("Namoid Flasher", str(e)))
             finally:
                 st["busy"] = False
-                root.after(0, lambda: go_btn.state(["!disabled"]))
+                root.after(0, lambda: lock(False))
         threading.Thread(target=t, daemon=True).start()
 
     def choose():
@@ -356,7 +388,8 @@ def gui():
         file_lbl.config(text="%s  -  %s, %d KB  (%s)" % (os.path.basename(p), img["project"], img["size"] // 1024, where), foreground="")
         log("Firmware: %s, project %s, version %s, built %s %s, %d KB" % (os.path.basename(p), img["project"], img["version"], img["date"], img["time"], img["size"] // 1024))
         fill_parts()
-    ttk.Button(frm, text="Choose...", command=choose).grid(row=1, column=2)
+    choose_btn = ttk.Button(frm, text="Choose...", command=choose)
+    choose_btn.grid(row=1, column=2)
 
     def read_table():
         pt = port()
@@ -390,10 +423,39 @@ def gui():
         if not (0 <= i < len(ch)):
             raise RuntimeError("choose where to install it (step 3)")
         part = ch[i]
+        # read the table again right now, from the port that will be written: the chosen partition must still be there,
+        # same label, address and size, on the same pedal (MAC)
+        mac0 = part.get("mac", "")
+        log("Checking the pedal again before writing...")
+        fresh = app_parts(read_pedal(pt, log))
+        same = next((p for p in fresh if p["label"] == part["label"]), None)
+        if not same or same["offset"] != part["offset"] or same["size"] != part["size"]:
+            st["parts"] = None
+            root.after(0, fill_parts)
+            raise RuntimeError("the pedal on %s has a different partition table than the one read before: "
+                               "nothing written. Press Read pedal and choose again." % pt)
+        if mac0 and same.get("mac") and same["mac"] != mac0:
+            st["parts"] = None
+            root.after(0, fill_parts)
+            raise RuntimeError("this is not the pedal that was read before (%s instead of %s): nothing written. "
+                               "Press Read pedal and choose again." % (same["mac"], mac0))
+        part = same
         with open(st["file"], "rb") as f:
             data = f.read()
         img = inspect_image(data)                          # file may have changed since it was chosen
         check_plan(img, part)
+        cur = (part.get("fw") or {}).get("version")
+        kn, kc = ver_key(img["version"]), ver_key(cur)
+        if kn and kc and kn < kc and (part.get("fw") or {}).get("project") == img["project"]:
+            ok = []
+            ev = threading.Event()
+            root.after(0, lambda: (ok.append(messagebox.askyesno("Namoid Flasher",
+                "The pedal has %s, this file is the older %s.\nPresets saved with the newer version may not load "
+                "correctly in the older one.\n\nInstall the older version anyway?" % (cur, img["version"]))), ev.set()))
+            ev.wait()
+            if not ok[0]:
+                log("Cancelled.")
+                return
         want = KNOWN.get(img["project"], (None,))[0]
         if want and want != part["label"]:
             ok = []

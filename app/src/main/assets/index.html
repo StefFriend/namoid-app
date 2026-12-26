@@ -1354,7 +1354,8 @@ function bankHTML(){
 function bankRange(){ const N = PSN(); if (N <= PB) return [0, N]; if (psBank < 0) psBank = bankOf(psCur); return [psBank * PB, Math.min(N, psBank * PB + PB)]; }
 function freeNote(){ return psFree >= 0 ? '<span class="note">' + PS.filter(Boolean).length + ' of ' + PSN() + ' slots used · about ' + psFree + ' KB of preset memory free</span>' : ''; }
 /* v55b: doppio tocco su uno slot vuoto: catena vuota pronta da salvare li' */
-async function newPreset(i){ try { const d = await getj('/api/pnew?s=' + i); if (d.err) toast(d.err); else { psCur = i; toast('Empty chain · slot ' + (i + 1)); setTimeout(reload, 400); } } catch(e) {} }
+async function newPreset(i){ if (S && S.dt && !confirm('Start an empty chain in slot ' + (i + 1) + '? Your unsaved changes to this preset will be lost.')) return;   /* v3.51 */
+  try { const d = await getj('/api/pnew?s=' + i); if (d.err) toast(d.err); else { psCur = i; toast('Empty chain · slot ' + (i + 1)); setTimeout(reload, 400); } } catch(e) {} }
 /* v3.48: con modifiche non salvate (firmware v56p+) si chiede prima di caricare: caricare un preset, anche lo stesso,
    rilegge la versione salvata */
 function dropOk(i){
@@ -2491,6 +2492,13 @@ function renderPsheet(){
   $('#pslist').querySelectorAll('.slt').forEach(e => e.onclick = () => { const i = +e.dataset.i; save ? savePreset(i, false) : (PS[i] ? (loadPreset(i), closePs()) : null); });
 }
 function closePs(){ $('#psheet').classList.add('hid'); }
+/* v3.51: aspetta che i valori mandati (o in attesa) siano arrivati al pedale: prima un salvataggio subito dopo aver girato
+   una manopola poteva partire prima dell'ultimo valore, e il preset salvato non lo aveva */
+async function settled(maxMs){
+  const t0 = Date.now();
+  while ((flushing || timer || Object.keys(pending).length || reloading) && Date.now() - t0 < (maxMs || 5000)) await new Promise(r => setTimeout(r, 40));
+  return !(flushing || timer || Object.keys(pending).length);
+}
 async function savePreset(i, keepName){
   let n = PS[i] ? PS[i].name : '';
   if (!keepName){
@@ -2500,6 +2508,7 @@ async function savePreset(i, keepName){
     if (PS[i] && i !== psCur && !confirm('Overwrite "' + PS[i].name + '"?')) return;
   }
   try {
+    if (!await settled(6000)) return toast('Not saved: the pedal is not answering, try again');
     const d = await getj('/api/psave?s=' + i + '&n=' + encodeURIComponent(n.slice(0, 15)));
     if (d.err) return toast(d.err);
     PS = d.slots; psCur = d.cur; if (d.free_kb != null) psFree = d.free_kb; closePs(); refresh(); toast(d.warn || ('Saved "' + n + '" in slot ' + (i + 1)));
@@ -2508,10 +2517,42 @@ async function savePreset(i, keepName){
 $('#psupd').onclick = () => savePreset(psCur, true);
 $('#psclose').onclick = closePs;
 $('#psheet').onclick = ev => { if (ev.target.id === 'psheet') closePs(); };
+/* v3.51: la memoria dei preset non si legge (firmware v56t: il pedale non la cancella piu' da solo) */
+let psErr = null;
+async function loadPresetsList(){
+  try { const d = await getj('/api/presets'); if (Array.isArray(d.slots)) { PS = d.slots; psCur = d.cur; } psFree = d.free_kb != null ? d.free_kb : -1; psErr = d.pserr ? d : null; } catch(e) {}
+}
+function psErrHTML(){
+  if (!psErr) return '';
+  return '<div class="note" style="color:var(--bad);margin:6px 0">The preset memory cannot be read (' + esc(psErr.pserr) + '). Your presets are still stored: ' +
+    'save a raw copy first, then Repair erases the memory and starts empty.</div><div class="acts2"><button id="praw">Save raw copy</button><button id="prep">Repair…</button></div>';
+}
+async function psRawCopy(){
+  const size = psErr && psErr.raw || 262144, ch = [];
+  for (let o = 0; o < size; o += 3072) {
+    toast('Copying preset memory: ' + Math.round(o * 100 / size) + '%');
+    let d = null;
+    for (let t = 0; t < 3 && !(d && d.d); t++) { try { d = await getj('/api/praw?o=' + o + '&n=3072'); } catch(x) { d = null; } }
+    if (!d || !d.d) return toast('Copy stopped at ' + Math.round(o / 1024) + ' KB: check the connection and try again');
+    ch.push(d.d);
+  }
+  const txt = JSON.stringify({ app: 'Namoid', kind: 'raw-presets', size, date: new Date().toISOString(), b64: ch });
+  const name = 'namoid-raw-presets-' + new Date().toISOString().slice(0, 10) + '.json';
+  if (window.NamoidBridge && NamoidBridge.saveFile) NamoidBridge.saveFile(name, txt);
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name; a.click(); }
+  psErr.copied = true; toast('Raw copy saved (' + Math.round(size / 1024) + ' KB)');
+}
+async function psRepair(){
+  if (!psErr.copied && !confirm('You have not saved a raw copy yet. Repair anyway?')) return;
+  if (!confirm('Repair erases the preset memory: every stored preset is lost. Continue?')) return;
+  try { const d = await getj('/api/prepair?ok=1'); if (d.err) return toast(d.err); psErr = null; toast('Preset memory repaired: it is empty now'); await loadPresetsList(); renderPresetsTab(); } catch(e) { toast('Repair failed: check the connection'); }
+}
 function renderPresetsTab(){
   if (psSel < 0) psSel = psCur >= 0 ? psCur : 0;
   const [a0, a1] = bankRange();
-  $('#pbank').innerHTML = bankHTML() + freeNote();
+  $('#pbank').innerHTML = psErrHTML() + bankHTML() + freeNote();
+  if ($('#praw')) $('#praw').onclick = () => psRawCopy();
+  if ($('#prep')) $('#prep').onclick = () => psRepair();
   $('#pbank').querySelectorAll('[data-bank]').forEach(e => e.onclick = () => { psBank = +e.dataset.bank; renderPresetsTab(); });
   $('#pgrid').innerHTML = Array.from({ length: a1 - a0 }, (_, j) => { const i = a0 + j, p = PS[i];
     return '<button class="ps' + (p ? '' : ' empty') + (i === psSel ? ' sel' : '') + (i === psCur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="' + (i === psSel) + '"><span class="n">' + String(i + 1).padStart(2, '0') + (i === psCur ? '<i class="led on"></i>' : '') + '</span><b class="ell">' + esc(p ? p.name : 'Empty') + '</b></button>'; }).join('');
@@ -2529,11 +2570,15 @@ $('#pbk').onclick = async () => {
   if (!idx.length) { toast('No presets to back up'); return; }
   bkBusy = true; const out = [];
   try {
+    const miss = [];
     for (let k = 0; k < idx.length; k++){
       toast('Reading preset ' + (k + 1) + ' of ' + idx.length + '…');
-      const d = await getj('/api/pexport?s=' + idx[k]);
-      if (d.d) out.push({ i: d.i, name: d.name, d: d.d });
+      let d = null;
+      for (let t = 0; t < 2 && !(d && d.d); t++) { try { d = await getj('/api/pexport?s=' + idx[k]); } catch(x) { d = null; } }   /* v3.51: due tentativi */
+      if (d && d.d) out.push({ i: d.i, name: d.name, d: d.d }); else miss.push(idx[k] + 1);
     }
+    window.bkMiss = miss;
+    if (miss.length && !confirm('These presets could not be read and will be missing from the backup: ' + miss.join(', ') + '. Save the backup anyway?')) { bkBusy = false; return; }
     const dt = new Date(), ymd = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
     const txt = JSON.stringify({ app: 'Namoid', kind: 'presets', v: 1, date: dt.toISOString(), slots: out });
     const name = 'namoid-presets-' + ymd + '.json';
@@ -2543,7 +2588,7 @@ $('#pbk').onclick = async () => {
   } catch(e) { toast('Backup stopped: ' + e.message); }
   bkBusy = false;
 };
-window.nmSaved = ok => toast(ok > 0 ? (window.bkCount || 0) + ' presets saved to the phone' : ok < 0 ? "Couldn't write the file" : 'Backup not saved');
+window.nmSaved = ok => toast(ok > 0 ? (window.bkCount || 0) + ' presets saved to the phone' + (window.bkMiss && window.bkMiss.length ? ' (missing: ' + window.bkMiss.join(', ') + ')' : '') : ok < 0 ? "Couldn't write the file" : 'Backup not saved');
 $('#prsf').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f || bkBusy) return;
@@ -2558,7 +2603,7 @@ $('#prsf').onchange = async e => {
     toast('Restoring preset ' + (k + 1) + ' of ' + sl.length + '…');
     try { const r = await fetch('/api/pimport?s=' + sl[k].i, { method: 'POST', body: b64u8(sl[k].d) }); if (r.ok) ok++; else bad++; } catch(x) { bad++; }
   }
-  try { const d = await getj('/api/presets'); PS = d.slots; psCur = d.cur; if (d.free_kb != null) psFree = d.free_kb; } catch(x) {}
+  try { const d = await getj('/api/presets'); PS = d.slots; psCur = d.cur; if (d.free_kb != null) psFree = d.free_kb; psErr = d.pserr ? d : null; } catch(x) {}
   bkBusy = false; refresh();
   toast(ok + ' presets restored' + (bad ? ', ' + bad + " couldn't be written" : ''));
 };
@@ -3130,7 +3175,7 @@ function renderDiag(){
   const dn = DIAG.dn ? DIAG.dd / DIAG.dn : 0;
   put($('#sdiag'), '<ul style="margin:0;padding-left:18px">' + rs + '</ul>' +
     (DIAG.crash ? '<div class="mut" style="margin-top:6px">Last crash: ' + esc(DIAG.crash) + '</div>' : '') +
-    '<div class="mut" style="margin-top:6px">Up ' + fmtDur(DIAG.up) + ' · learned DSP costs: ' + DIAG.lc + (dn ? ' · denormal numbers ' + (dn > 1.5 ? '<b>slow (x' + dn.toFixed(1) + ')</b>' : 'not slower') : '') + '</div>' +
+    '<div class="mut" style="margin-top:6px">Firmware ' + esc(DIAG.fw || '?') + (DIAG.bid ? ' (build ' + esc(DIAG.bid) + ')' : '') + ' · up ' + fmtDur(DIAG.up) + ' · learned DSP costs: ' + DIAG.lc + (dn ? ' · denormal numbers ' + (dn > 1.5 ? '<b>slow (x' + dn.toFixed(1) + ')</b>' : 'not slower') : '') + '</div>' +
     glogHTML(DIAG.gl));
 }
 /* v3.49: glitch registrati dal pedale (firmware v56r) con la causa: dopo aver suonato si vede da dove vengono */
@@ -3411,7 +3456,7 @@ async function init(){
     try { await reload(); if (P.length) break; } catch(e) {}
     await new Promise(r => setTimeout(r, 1000));
   }
-  try { const d = await getj('/api/presets'); PS = d.slots; psCur = d.cur; psFree = d.free_kb != null ? d.free_kb : -1; } catch(e) {}
+  try { const d = await getj('/api/presets'); PS = d.slots; psCur = d.cur; psFree = d.free_kb != null ? d.free_kb : -1; psErr = d.pserr ? d : null; } catch(e) {}
   await loadCaps(); await loadIrs(); await loadSnaps(); await midiApi('/api/midi');
   refresh();
   poll();
