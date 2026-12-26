@@ -214,7 +214,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .abrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:-6px 0 12px;flex-shrink:0}
 .abrow .hbtn{touch-action:none;user-select:none;-webkit-user-select:none}
 .abrow #ehold.on{background:var(--warn);color:#000;border-color:var(--warn)}
-.edped{flex-shrink:0;display:flex;justify-content:center;align-items:center;position:static;width:100%;height:auto;min-height:0;margin:4px 0 14px;padding:0;border:none;background:none;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.edped{flex-shrink:0;display:flex;justify-content:center;align-items:flex-end;position:static;width:100%;height:200px;min-height:0;margin:4px 0 14px;padding:0;border:none;background:none;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .edped svg{filter:drop-shadow(0 10px 14px rgba(0,0,0,.5));transition:transform .12s}
 .edped:active svg{transform:translateY(2px) scale(.985)}
 .edped.off svg{filter:grayscale(.8) brightness(.55) drop-shadow(0 8px 10px rgba(0,0,0,.45))}
@@ -453,7 +453,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .hzt .hzsw{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);font-size:9px;padding:1px 5px;border-radius:6px;background:var(--s3);color:var(--mut);border:1px solid var(--line);white-space:nowrap}
 .hzt.sel{outline:2px solid var(--fg);outline-offset:3px}
 .hzt.amp{width:72px}
-.hzt.skin{width:auto;height:auto;min-width:40px;padding:0;border:none;background:none;gap:3px;justify-content:flex-end}
+.hzt.skin{width:auto;height:88px;min-width:40px;padding:0;border:none;background:none;gap:3px;justify-content:flex-end}
 .hzt.skin svg{width:auto;height:auto;color:inherit;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
 .hzt.skin span{font-size:9px}
 .hzt.skin.off svg{filter:grayscale(.8) brightness(.55)}
@@ -1822,9 +1822,20 @@ function abSwap(b){
 }
 /* v3.37: carico del processore previsto per ogni modello (firmware v55t: /api/cost). Sui firmware vecchi non compare */
 const COST = {};
-async function costOf(b){
-  const c = COST[b]; if (c && Date.now() - c.t < 1500) return c.d;
-  try { const d = await getj('/api/cost?b=' + b); if (!d || !Array.isArray(d.m)) return null; COST[b] = { t: Date.now(), d }; return d; } catch(e) { return null; }
+/* to: il blocco che prenderebbe il posto di b (algoritmi Studio *, firmware v56s); la chiave della cache e' "b>to" */
+async function costOf(b, to){
+  const key = to ? b + '>' + to : b, c = COST[key]; if (c && Date.now() - c.t < 1500) return c.d;
+  try {
+    const d = await getj('/api/cost?b=' + b + (to ? '&to=' + to : ''));
+    if (!d || !Array.isArray(d.m) || (to && d.to !== to)) return null;     /* firmware vecchio: ignora "to", niente numeri */
+    COST[key] = { t: Date.now(), d }; return d;
+  } catch(e) { return null; }
+}
+/* chiavi dei costi per i due tipi di pulsante di un blocco con algoritmi Studio: n = modelli normali, s = Studio */
+function costKeys(b){
+  if (isStu(b)) { const f = famKey(b), nb = [f, f + '2'].find(x => hasBlk(x) && !inChain(x)); return { n: nb ? b + '>' + nb : null, s: b }; }
+  if (STU_FAM.includes(famKey(b)) && PK['stu.model']) { const sb = stuFree(); return { n: b, s: sb ? b + '>' + sb : null }; }
+  return { n: b, s: null };
 }
 const costCls = (v, cap) => v > cap ? 'over' : v > cap - 10 ? 'hot' : '';
 /* v3.49: percentuale e nota scritte gia' nel disegno (anche se vecchie) con il loro posto riservato: prima arrivavano
@@ -1836,14 +1847,20 @@ function costTag(b, i){
 }
 const costNoteTxt = d => d ? '% = processor with that model (now ' + d.now + '%, limit ' + d.cap + '%).' : '% = processor with that model.';
 async function paintCosts(root, b){
-  const d = await costOf(b); if (!d || !root.isConnected || edB !== b) return;
-  root.querySelectorAll('[data-k="' + b + '.model"][data-v], [data-mx="n"][data-v]').forEach(e => {
-    const v = d.m[+e.dataset.v]; if (v == null) return;
-    let i = e.querySelector('.cst'); if (!i) { i = document.createElement('i'); e.appendChild(i); }
-    i.className = 'cst ' + costCls(v, d.cap); i.textContent = v + '%';
-    i.title = v > d.cap ? 'Over the processor limit: the pedal refuses it' : 'Processor with this model';
-  });
-  const n = root.querySelector('.cstn'); if (n) n.textContent = costNoteTxt(d);
+  const ks = costKeys(b);
+  for (const kind of ['n', 's']) {
+    const key = ks[kind]; if (!key) continue;
+    const [bb, to] = key.split('>');
+    const d = await costOf(bb, to); if (!d || !root.isConnected || edB !== b) continue;
+    const sel = kind === 'n' ? '[data-k="' + b + '.model"][data-v], [data-mx="n"][data-v]' : '[data-mx="s"][data-v]';
+    root.querySelectorAll(sel).forEach(e => {
+      const v = d.m[+e.dataset.v]; if (v == null) return;
+      let i = e.querySelector('.cst'); if (!i) { i = document.createElement('i'); e.appendChild(i); }
+      i.className = 'cst ' + costCls(v, d.cap); i.textContent = v + '%';
+      i.title = v > d.cap ? 'Over the processor limit: the pedal refuses it' : 'Processor with this model';
+    });
+    const n = root.querySelector('.cstn'); if (n) n.textContent = costNoteTxt(d);
+  }
 }
 /* v3.49: modello scelto segnato subito, senza ridisegnare (le manopole nuove arrivano con il blocco riletto) */
 function markModel(b, i){
@@ -2141,10 +2158,11 @@ function renderEditor(){
     } else if (mp && (isStu(b) || STU_FAM.includes(famKey(b))) && PK['stu.model'] && PK['stu.model'].n) {
       /* v3.28: modelli del blocco + algoritmi Studio della stessa famiglia (*: qualita' superiore, piu' DSP) */
       const f = famKey(b), nb = isStu(b) ? f : b, np = PK[nb + '.model'], sp = PK['stu.model'], cur = Math.round(mp.v);
-      const ch = (kind, i, nm, on) => '<button class="chip' + (on ? ' on' : '') + '" data-mx="' + kind + '" data-v="' + i + '">' + esc(nm) + (kind === 'n' && !isStu(b) ? costTag(b, i) : '') + '</button>';
+      const ks = costKeys(b);
+      const ch = (kind, i, nm, on) => '<button class="chip' + (on ? ' on' : '') + '" data-mx="' + kind + '" data-v="' + i + '">' + esc(nm) + (ks[kind] ? costTag(ks[kind], i) : '') + '</button>';
       const nn = np && np.n ? np.n.map((n, i) => ch('n', i, n, !isStu(b) && cur === i)).join('') : '';
       const ss = STU_FAM.map((x, i) => x === f ? ch('s', i, sp.n[i] + ' *', isStu(b) && cur === i) : '').join('');
-      h += '<div class="models" style="--c:' + cvar(b) + '">' + nn + ss + '</div>' + (isStu(b) ? '' : '<span class="note cstn">' + costNoteTxt(COST[b] && COST[b].d) + '</span>') +
+      h += '<div class="models" style="--c:' + cvar(b) + '">' + nn + ss + '</div><span class="note cstn">' + costNoteTxt(COST[ks.n || ks.s] && COST[ks.n || ks.s].d) + '</span>' +
         '<span class="note">* Studio quality: a richer algorithm that uses more of the processor (at most two in a preset).</span>';
     } else if (mp) h += '<div class="models" style="--c:' + cvar(b) + '">' + chipsOf(mp.n.map((_, i) => i)) + '</div><span class="note cstn">' + costNoteTxt(COST[b] && COST[b].d) + '</span>';
     /* v3.42: punti di partenza del modello attivo (fxpresets.js): un tocco imposta tutte le sue manopole */
@@ -2247,7 +2265,7 @@ function renderEditor(){
   else { E.style.minHeight = ''; E.dataset.blk = b; }
   E.innerHTML = h;
   if (sameB) E.scrollTop = top;
-  if (edTab === 'sound' && !isStu(b) && modelP(b)) paintCosts(E, b);
+  if (edTab === 'sound' && modelP(b)) paintCosts(E, b);
   E.querySelector('[data-x]').onclick = closeEditor;
   E.querySelectorAll('[data-t]').forEach(e => e.onclick = () => { edTab = e.dataset.t; renderEditor(); });
   E.querySelectorAll('.knob').forEach(el => { knobSet(el, PK[el.dataset.k]); bindKnob(el); });
