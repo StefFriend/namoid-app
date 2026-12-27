@@ -660,6 +660,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
     <div class="slider"><svg class="i" viewBox="0 0 24 24" style="color:var(--mut)"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6"/></svg><input type="range" id="vol" aria-label="Volume"><span class="v" id="volv">–</span></div>
     <div class="plrow hid" id="plrow"><span class="pll">Preset level</span><input type="range" id="plvl" aria-label="Preset level"><span class="v" id="plvv">–</span><button class="hbtn" id="plmatch" title="Play for a few seconds: the preset is set to the same loudness as your reference preset">Match</button></div>
     <div class="plmsg hid" id="plmsg"></div>
+    <div class="plrow hid" id="morow" title="How long the knobs take to reach the new values when you change snapshot. Blocks that turn on or off, models and selectors still change at once."><span class="pll">Snapshot morph</span><input type="range" id="morph" aria-label="Snapshot morph"><span class="v" id="morv">–</span></div>
     <div class="meters m1" aria-label="Levels"><span>IN</span><div class="mseg" id="min"></div><span class="num" id="nin">–</span><span>OUT</span><div class="mseg" id="mout"></div><span class="num" id="nout">–</span></div>
   </section>
 
@@ -1270,6 +1271,9 @@ function renderPlay(){
   renderTap();
   const pl = PK['p.lvl']; $('#plrow').classList.toggle('hid', !pl || ddiOn());
   if (pl && dragging !== 'p.lvl'){ const r = $('#plvl'); r.min = pl.min; r.max = pl.max; r.step = pl.step; r.value = pl.v; rangeFill(r); $('#plvv').textContent = fmt(pl, pl.v); }
+  /* v3.52: morph degli snapshot (firmware v56u): durata del passaggio delle manopole al cambio di snapshot, del preset */
+  const mo = PK['p.morph']; $('#morow').classList.toggle('hid', !mo);
+  if (mo && dragging !== 'p.morph'){ const r = $('#morph'); r.min = mo.min; r.max = mo.max; r.step = mo.step; r.value = mo.v; rangeFill(r); $('#morv').textContent = morphTxt(mo.v); }
   const v = PK['out.vol']; if (v && dragging !== 'out.vol'){ const r = $('#vol'); r.min = v.min; r.max = v.max; r.step = v.step; r.value = v.v; rangeFill(r); $('#volv').textContent = fmt(v, v.v); }
 }
 $('#gochain').onclick = () => show('chain');
@@ -1283,6 +1287,9 @@ $('#vol').onchange = () => setTimeout(() => { if (dragging === 'out.vol') draggi
    riferimento (il primo misurato, finche' non se ne sceglie un altro). Il riferimento resta in questo dispositivo. */
 $('#plvl').oninput = ev => { const p = PK['p.lvl']; if (!p) return; dragging = 'p.lvl'; p.v = +ev.target.value; rangeFill(ev.target); $('#plvv').textContent = fmt(p, p.v); send('p.lvl', p.v); };
 $('#plvl').onchange = () => setTimeout(() => { if (dragging === 'p.lvl') dragging = null; }, 350);
+function morphTxt(v){ return v >= 0.05 ? (+v).toFixed(1) + ' s' : 'Off'; }
+$('#morph').oninput = ev => { const p = PK['p.morph']; if (!p) return; dragging = 'p.morph'; p.v = +ev.target.value; rangeFill(ev.target); $('#morv').textContent = morphTxt(p.v); send('p.morph', p.v); };
+$('#morph').onchange = () => setTimeout(() => { if (dragging === 'p.morph') dragging = null; }, 350);
 const plRef = { get(){ try { const v = localStorage.getItem('plvl.ref'); return v == null ? null : +v; } catch(e) { return null; } },
                 set(v){ try { v == null ? localStorage.removeItem('plvl.ref') : localStorage.setItem('plvl.ref', String(v)); } catch(e) {} } };
 let plBusy = false;
