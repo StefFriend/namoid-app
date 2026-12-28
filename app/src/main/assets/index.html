@@ -869,7 +869,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
     <button class="ib" id="lvtun" aria-label="Tuner"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 2v7.5a3.5 3.5 0 0 0 7 0V2M12 13v9"/></svg></button>
     <button class="hbtn" id="lvexit" style="height:40px">Exit</button></div>
   <div class="lbody">
-    <div class="lname"><span class="pos" id="lvslot">–</span><b id="lvname">–</b><span class="sn" id="lvsn"></span><span class="ed hid" id="lved">Edited · not saved</span></div>
+    <div class="lname"><span class="pos" id="lvslot">–</span><b id="lvname">–</b><span class="sn" id="lvsn"></span><span class="ed hid" id="lved">Edited · not saved</span><span class="ed hid" id="lvwarn"></span></div>
     <div class="lnav"><button id="lvprev"><b>◀ Prev</b><span id="lvprevn"></span></button><button id="lvnext"><b>Next ▶</b><span id="lvnextn"></span></button></div>
     <div class="lsnap" id="lvsnaps"></div>
     <div class="lset" id="lvset" aria-label="Set list"></div>
@@ -3577,12 +3577,12 @@ function renderLvSheet(){
          '<div class="lvprog"><i style="width:' + Math.round(i * 100 / Math.max(1, n)) + '%"></i></div><span class="note">The outputs are muted while the pedal loads each preset. At the end it goes back to what you had, unsaved changes included.</span></div>';
   }
   const nok = lvRes ? lvRes.filter(r => r[1]).length : 0;
-  if (!d.chk && !lvEdit) {
+  if (!d.chk && !lvEdit && !(d.on && !(d.done && lvRes))) {
     if (!list.length) h += '<div class="lvst">No set list yet. Pick the presets you will play, in order.</div>';
     else if (d.done && lvRes) h += '<div class="lvst">' + (nok ? '<span style="color:var(--warn)">●</span><b>' + nok + ' of ' + lvRes.length + ' presets need a look.</b>' : '<span style="color:var(--ok)">●</span><b>All ' + lvRes.length + ' presets passed the check.</b>') + '<span class="sp"></span><span class="mut">' + (d.cache && d.cache[0] ? d.cache[0] + ' amps, ' + d.cache[1] + ' cabs ready in memory' : '') + '</span></div>';
     else h += '<div class="lvst"><span style="color:var(--warn)">●</span><b>Not checked since the last change.</b></div>';
   }
-  h += '<div class="row"><span class="cap sp">Set list · ' + list.length + '</span>' + (d.chk ? '' : lvEdit ? '<button class="hbtn" id="lvcancel">Cancel</button><button class="hbtn prim" id="lvsave">Done</button>' : '<button class="hbtn" id="lvedit">' + (list.length ? 'Edit' : 'Create') + '</button>') + '</div>';
+  h += '<div class="row"><span class="cap sp">Set list · ' + list.length + '</span>' + (d.chk || d.on ? '' : lvEdit ? '<button class="hbtn" id="lvcancel">Cancel</button><button class="hbtn prim" id="lvsave">Done</button>' : '<button class="hbtn" id="lvedit">' + (list.length ? 'Edit' : 'Create') + '</button>') + '</div>';
   h += '<div class="list">' + list.map((i, k) => {
     const [cls, ic, line] = lvEdit ? ['n', lvNum(i), ''] : lvResLine(d.done || d.chk ? lvResOf(i) : null);
     return '<div class="lvrow"><span class="no">' + (k + 1) + '</span><span class="ic ' + cls + '">' + (lvEdit ? '' : ic) + '</span><span class="tx"><b class="ell">' + esc(lvName(i)) + ' <span class="mut" style="font-weight:400">· ' + lvNum(i) + '</span></b>' +
@@ -3592,6 +3592,9 @@ function renderLvSheet(){
   if (lvEdit) {
     h += '<span class="cap">Add presets</span><div class="lvpick">' + PS.map((p, i) => p ? '<button data-add="' + i + '" class="' + (lvDraft.includes(i) ? 'on' : '') + '"><span class="no">' + lvNum(i) + '</span><span class="ell">' + esc(p.name) + '</span>' + (lvDraft.includes(i) ? '<span class="k">#' + (lvDraft.indexOf(i) + 1) + '</span>' : '') + '</button>' : '').join('') + '</div>' +
          '<span class="note">Tap to add a preset at the end of the list; it can appear more than once. Up to 32.</span>';
+  } else if (!d.chk && d.on) {
+    h += '<div class="warnbox"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg><span class="sp">You are live. ' + (nok ? 'Look at the presets marked above before you play them: they can glitch.' : 'All presets passed the check.') + '</span></div>' +
+         '<div class="acts2"><button id="lvoff">Exit Live</button><button class="prim" id="lvstage">Open the stage</button></div>';
   } else if (!d.chk) {
     h += '<div class="card rows" style="padding:10px 12px"><div class="optr"><div class="tx"><b>Lock edits while live</b><span>Only presets, snapshots, volume, tuner and mute. Nothing gets changed by mistake.</span></div><button class="sw' + (d.lock ? ' on' : '') + '" id="lvlk" aria-label="Lock edits while live"></button></div></div>';
     h += '<div class="col" style="display:flex;flex-direction:column;gap:8px"><button class="prim" id="lvgo" style="height:52px;border-radius:16px"' + (list.length ? '' : ' disabled') + '>Check and go live</button>' +
@@ -3610,6 +3613,8 @@ function renderLvSheet(){
   E.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { if (lvDraft.length >= 32) return toast('Up to 32 presets'); lvDraft.push(+b.dataset.add); renderLvSheet(); });
   if (q('#lvlk')) q('#lvlk').onclick = async () => { try { LVS = await liveApi('?lock=' + (d.lock ? 0 : 1)); renderLvSheet(); } catch(e) {} };
   if (q('#lvgo')) q('#lvgo').onclick = () => lvCheck(true);
+  if (q('#lvstage')) q('#lvstage').onclick = () => { closeLvSheet(); openStage(); };
+  if (q('#lvoff')) q('#lvoff').onclick = async () => { try { const r = await liveApi('?on=0'); LVS = r; closeLvSheet(); lvBtn(); showLvSummary(r); setTimeout(reload, 300); } catch(e) { toast('No answer from the pedal'); } };
   if (q('#lvchk')) q('#lvchk').onclick = () => lvCheck(false);
   if (q('#lvnow')) q('#lvnow').onclick = async () => { try { LVS = await liveApi('?on=1'); if (LVS.err) return toast(LVS.err); closeLvSheet(); openStage(); } catch(e) { toast('No answer from the pedal'); } };
 }
@@ -3637,7 +3642,9 @@ async function lvWatch(go){
       if (!$('#lvsheet').classList.contains('hid')) renderLvSheet();
       if (!d.chk) {
         lvBtn();
-        if (d.on) { closeLvSheet(); openStage(); }
+        const k = (d.res || []).filter(r => r[1]).length;
+        if (d.on && !k) { closeLvSheet(); openStage(); }
+        else if (d.on) { $('#lvsheet').classList.remove('hid'); renderLvSheet(); toast(k + (k === 1 ? ' preset needs' : ' presets need') + ' a look'); }
         else { if (!d.done) toast('Check stopped'); else { const k = (d.res || []).filter(r => r[1]).length; toast(k ? k + ' presets need a look' : 'All presets passed'); } setTimeout(reload, 300); }
         break;
       }
@@ -3660,6 +3667,12 @@ function renderStage(){
   $('#lvname').textContent = d.pn || (d.ps >= 0 ? lvName(d.ps) : '–');
   $('#lvsn').textContent = 'ABCD'[d.sn & 3] + ' · ' + lvSnapName(d, d.sn & 3);
   $('#lved').classList.toggle('hid', !d.dt);
+  {   /* v3.54: il preset in uso aveva un avviso nella prova (es. oltre il limite del processore) */
+    const r = lvResOf(d.ps), w = $('#lvwarn');
+    let t = '';
+    if (r && r[1]) { for (const [b, c, tx] of LVF) if (r[1] & b) { t = b === 1 ? 'Some blocks stay off (memory)' : tx; break; } }
+    w.textContent = t ? '⚠ Check: ' + t : ''; w.classList.toggle('hid', !t); w.style.color = r && (r[1] & 49) ? 'var(--bad)' : '';
+  }
   const prv = k > 0 ? L[k - 1] : (k < 0 && L.length ? L[L.length - 1] : -1), nxt = k >= 0 ? (k + 1 < L.length ? L[k + 1] : -1) : (L.length ? L[0] : -1);
   $('#lvprev').disabled = prv < 0; $('#lvnext').disabled = nxt < 0;
   $('#lvprevn').textContent = prv >= 0 ? lvName(prv) : (L.length ? 'Start of the list' : '');
@@ -3733,9 +3746,10 @@ $('#lvsheet').onclick = ev => { if (ev.target.id === 'lvsheet') closeLvSheet(); 
 $('#lvsum').onclick = ev => { if (ev.target.id === 'lvsum') $('#lvsum').classList.add('hid'); };
 async function liveInit(){
   try {
-    const d = await liveApi('');
+    const d = await liveApi('?res=1');
     if (!d || d.ok !== 1 || d.on === undefined) return;
     lvSup = true; LVS = d; lvBtn();
+    if (Array.isArray(d.res) && d.res.length && d.done) lvRes = d.res;
     if (d.on) openStage();
     else if (d.chk) { openLive(); }
   } catch(e) {}

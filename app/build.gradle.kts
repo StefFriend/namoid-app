@@ -10,8 +10,8 @@ android {
         applicationId = "it.amico.namoid"
         minSdk = 26
         targetSdk = 34
-        versionCode = 58
-        versionName = "3.53"
+        versionCode = 59
+        versionName = "3.54"
     }
     buildTypes {
         release { isMinifyEnabled = false }
