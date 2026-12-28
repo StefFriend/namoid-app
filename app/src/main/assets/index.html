@@ -616,6 +616,63 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 .addcat button{height:64px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;background:var(--s1);border:1px solid var(--line)}
 .addcat button svg{width:20px;height:20px;color:var(--c)}
 .addcat button .n{font-size:10.5px;color:var(--mut);font-weight:500}
+/* v3.53: modalita' Live (firmware v56v) */
+.livebtn{height:32px;min-height:32px;padding:0 10px;border-radius:16px;font-family:'Space Grotesk';font-weight:700;font-size:12px;letter-spacing:1.5px;background:var(--s1);color:var(--mut);display:flex;align-items:center;gap:6px;flex:none}
+.livebtn i{width:7px;height:7px;border-radius:4px;background:var(--off)}
+.livebtn.on{background:var(--bad);border-color:var(--bad);color:#fff}.livebtn.on i{background:#fff}
+.lvst{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--s3);border:1px solid var(--line);font-size:12.5px}
+.lvst b{font-weight:600}
+.lvrow{display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 10px;border-radius:14px;background:var(--s2);border:1px solid var(--line)}
+.lvrow .no{font-family:'Space Grotesk';font-weight:600;color:var(--mut);width:24px;flex:none}
+.lvrow .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lvrow .tx b{font-size:14px}
+.lvrow .tx span{font-size:11.5px;color:var(--mut)}
+.lvrow .tx span.w{color:var(--warn)}.lvrow .tx span.e{color:var(--bad)}
+.lvrow .ic{width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px;font-weight:700}
+.lvrow .ic.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.lvrow .ic.w{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.lvrow .ic.e{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.lvrow .ic.n{background:var(--s3);color:var(--dim)}
+.lvrow button{min-height:34px;height:34px;width:34px;padding:0;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}
+.lvrow button svg{width:16px;height:16px}
+.lvpick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.lvpick button{display:flex;align-items:center;gap:8px;min-height:44px;text-align:left;font-size:13px;border-radius:12px}
+.lvpick button .no{font-family:'Space Grotesk';color:var(--mut);font-size:12px;width:22px;flex:none}
+.lvpick button.on{border-color:var(--fg);background:color-mix(in srgb,var(--fg) 8%,var(--s2))}
+.lvpick button .k{margin-left:auto;font-size:11px;color:var(--mut)}
+.lvprog{height:6px;border-radius:3px;background:var(--track);overflow:hidden}.lvprog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.live{position:fixed;inset:0;z-index:28;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.live .lt{display:flex;align-items:center;gap:8px}
+.live .lt .badge{display:flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 8px 0 10px;border:none;border-radius:16px;background:var(--bad);color:#fff;font-family:'Space Grotesk';font-weight:700;font-size:12px;letter-spacing:1.5px;flex:none}
+.live .lt .badge i{width:7px;height:7px;border-radius:4px;background:#fff;animation:lvb 1.6s infinite}
+@keyframes lvb{50%{opacity:.25}}
+.live .lbody{flex:1;display:flex;flex-direction:column;gap:12px;max-width:620px;width:100%;margin:0 auto;min-height:0}
+.live .lname{flex:1;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;border-radius:24px;background:var(--s1);border:1px solid var(--line);padding:12px}
+.live .lname .pos{font-size:12px;letter-spacing:2px;color:var(--mut);text-transform:uppercase}
+.live .lname b{font-family:'Space Grotesk';font-weight:700;font-size:clamp(34px,11vw,72px);line-height:1.05;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live .lname .sn{font-size:15px;color:var(--fg);font-weight:600}
+.live .lname .ed{font-size:11.5px;color:var(--warn)}
+.live .lnav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.live .lnav button{height:76px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:'Space Grotesk';font-weight:700;font-size:18px}
+.live .lnav button span{font-family:Inter;font-weight:500;font-size:12px;color:var(--mut);max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live .lnav button:disabled{opacity:.35}
+.live .lsnap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.live .lsnap button{height:64px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px}
+.live .lsnap button b{font-family:'Space Grotesk';font-size:20px}
+.live .lsnap button span{font-size:11px;color:var(--mut);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live .lsnap button.on{background:var(--inv);color:var(--invfg);border-color:var(--inv)}.live .lsnap button.on span{color:var(--invfg);opacity:.75}
+.live .lset{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.live .lset button{flex:none;min-height:34px;height:34px;border-radius:17px;font-size:12px;padding:0 12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live .lset button.on{border-color:var(--fg);color:var(--fg);font-weight:700}
+.live .lctl{display:flex;align-items:center;gap:10px}
+.live .lctl input{flex:1}
+.live .lctl .v{font-family:var(--mono2);font-size:13px;min-width:52px;text-align:right}
+.live .lctl .ib.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.live .lfoot{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+.live .lfoot .gl.w{color:var(--warn)}.live .lfoot .gl.e{color:var(--bad)}
+.lvsumg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lvsumg div{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:14px;background:var(--s2);border:1px solid var(--line)}
+.lvsumg b{font-family:'Space Grotesk';font-size:18px;line-height:1.15}.lvsumg span{font-size:11px;color:var(--mut)}
 </style>
 <script src="pedalskin.js"></script>
 <script src="fxpresets.js"></script>
@@ -627,6 +684,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   <div class="ttl"><b id="vtitle">Play</b><span id="vsub">Namoid</span></div>
   <div class="pill" id="connp"><span class="led busy" id="cled"></span><span id="ctext">…</span></div>
   <div class="pill">DSP <b id="dsp">–</b></div>
+  <button class="livebtn hid" id="blive" aria-label="Live mode"><i></i>LIVE</button>
   <button class="ib" id="btun" aria-label="Tuner"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 2v7.5a3.5 3.5 0 0 0 7 0V2M12 13v9"/></svg></button>
 </header>
 
@@ -802,6 +860,23 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   <div class="acts" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button id="madd">+ Mapping</button><button id="mdef">Chocolate defaults</button></div>
   <span class="note">Wireless needs the Bluetooth connection (Chocolate in "Manufacturer Control" mode: A, B, C, D = CC 20–23). The MIDI IN jack (TRS type A) always works with the same mappings. "Learn" assigns the next message received.</span>
 </div></div>
+<!-- v3.53: modalita' Live -->
+<div class="sheet hid" id="lvsheet"><div class="in" id="lvin"></div></div>
+<div class="sheet hid" id="lvsum"><div class="in" id="lvsin"></div></div>
+<div class="live hid" id="live" role="dialog" aria-label="Live mode">
+  <div class="lt"><button class="badge" id="lvmin" aria-label="Back to the editor, Live stays on" title="Back to the editor (Live stays on)"><i></i>LIVE<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;stroke-width:2.6"><path d="M6 9l6 6 6-6"/></svg></button><span class="small mut sp ell" id="lvpos"></span>
+    <button class="ib" id="lvlock" aria-label="Lock edits" title="Lock edits: only presets, snapshots and volume"><svg class="i" viewBox="0 0 24 24"><path d="M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></button>
+    <button class="ib" id="lvtun" aria-label="Tuner"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 2v7.5a3.5 3.5 0 0 0 7 0V2M12 13v9"/></svg></button>
+    <button class="hbtn" id="lvexit" style="height:40px">Exit</button></div>
+  <div class="lbody">
+    <div class="lname"><span class="pos" id="lvslot">–</span><b id="lvname">–</b><span class="sn" id="lvsn"></span><span class="ed hid" id="lved">Edited · not saved</span></div>
+    <div class="lnav"><button id="lvprev"><b>◀ Prev</b><span id="lvprevn"></span></button><button id="lvnext"><b>Next ▶</b><span id="lvnextn"></span></button></div>
+    <div class="lsnap" id="lvsnaps"></div>
+    <div class="lset" id="lvset" aria-label="Set list"></div>
+    <div class="lctl"><svg class="i" viewBox="0 0 24 24" style="color:var(--mut);width:20px;height:20px;flex:none"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6"/></svg><input type="range" id="lvvol" min="-60" max="12" step="1" aria-label="Volume"><span class="v" id="lvvolv">–</span><button class="ib" id="lvmute" aria-label="Mute"><svg class="i" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button></div>
+    <div class="lfoot"><span id="lvtime">0:00</span><span>·</span><span>DSP <b id="lvdsp">–</b></span><span>·</span><span class="gl" id="lvgl">no glitches</span><span class="sp"></span><span id="lvconn"></span></div>
+  </div>
+</div>
 <!-- accordatore -->
 <div class="tuner hid" id="tuner" role="dialog" aria-label="Tuner">
   <div class="tt"><b>Tuner</b><span class="pill" id="tlvl">IN –</span><button class="close" id="tclose" aria-label="Close the tuner"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -1045,7 +1120,7 @@ async function flush(){
           const r = await getj('/api/set?k=' + encodeURIComponent(k) + '&v=' + v);
           touched[k] = Date.now();
           const p = PK[k];
-          if (r.err){ toast(r.err); if (p && !(k in pending)) { p.v = r.v; refresh(); if (edB && p.t === 'model') renderEditor(); } }
+          if (r.err){ toast(r.err); if (p && !(k in pending) && r.v !== undefined) { p.v = r.v; refresh(); if (edB && p.t === 'model') renderEditor(); } }
           else if (p && p.t === 'model') { const bk = k.split('.')[0]; if (COST[bk]) COST[bk].t = 0; await reloadBlock(bk); }   /* v3.49: solo il blocco */
           if (p && (p.t === 'route' || p.t === 'lane' || k === 'amp2.on' || (p.t === 'model' && r.err))) await reload();
         } catch(e) {}
@@ -2131,7 +2206,7 @@ async function applyFxp(b, i){
       const k = b + '.' + kk, p = PK[k];
       if (!p || Math.abs(p.v - v) < 1e-3) continue;
       p.v = v; touched[k] = Date.now(); delete pending[k];
-      try { const r = await getj('/api/set?k=' + encodeURIComponent(k) + '&v=' + v); touched[k] = Date.now(); if (r.err) { toast(r.err); p.v = r.v; break; } } catch(e) {}
+      try { const r = await getj('/api/set?k=' + encodeURIComponent(k) + '&v=' + v); touched[k] = Date.now(); if (r.err) { toast(r.err); if (r.v !== undefined) p.v = r.v; break; } } catch(e) {}
     }
   } finally { fxpBusy = false; }
   renderEditor(); refresh();
@@ -3427,6 +3502,7 @@ async function reloadBlock(b){
 let fails = 0, pollN = 0, lastSig = '';
 let stH = 0;
 async function poll(){
+  if (lvOpen || (LVS && LVS.chk)) { setTimeout(poll, 1000); return; }   /* v3.53: in Live (e durante la prova) legge solo /api/live */
   if (flushing || timer || reloading || Date.now() - lastSend < 250) { setTimeout(poll, 200); return; }   /* v3.49 */
   try {
     const s = await getj('/api/state' + (stH ? '?h=' + stH : '')); S = s; fails = 0;   /* v3.48: h = impronta dei valori (firmware v56p+) */
@@ -3452,10 +3528,217 @@ async function poll(){
     if (changed || sig !== lastSig) { lastSig = sig; if (!dragging) { refresh(); if (edB) renderEditor(); } }
     if (view === 'setup' && PK['usb.on'] && pollN % 4 === 0) loadUsb();
     if (++pollN % 3 === 0 && !tOpen) { try { const t = await getj('/api/tuner'); if (t.on) openTuner(true); tref = Math.round(t.ref); } catch(e) {} }
+    if (lvSup && pollN % 5 === 0) { try { const d = await liveApi(''); if (d && d.ok === 1) { const was = LVS && LVS.on; LVS = d; lvBtn(); if (d.on && !was) openStage(); } } catch(e) {} }   /* v3.53: Live acceso da un'altra app o dal PC */
   } catch(e){
     if (++fails > 2 && !APP) { $('#cled').className = 'led'; $('#ctext').textContent = 'offline'; }
   }
   setTimeout(poll, tOpen ? 1500 : (APP ? 700 : 300));
+}
+/* ===================== v3.53: modalita' Live (firmware v56v) =====================
+   Prima del concerto una scaletta e una prova (il pedale carica ogni preset una volta con le uscite mute: tempo,
+   processore, picco, memoria). Durante: schermata grande con preset, snapshot e volume; il pedale non scrive in
+   memoria e l'app legge solo /api/live (poche decine di byte, niente lista dei parametri). All'uscita un riepilogo. */
+let LVS = null, lvSup = false, lvOpen = false, lvEdit = false, lvDraft = null, lvBusy = false, lvPollT = null, lvVolT = 0, lvVolSent = null, lvVolTouch = 0, lvRes = null;
+const LVF = [[32, 'e', 'Empty slot'], [16, 'e', 'Amp capture not loaded'], [1, 'e', ''], [2, 'w', 'Over the processor limit: it can glitch'], [4, 'w', 'Peaks close to the limit'], [8, 'w', 'Glitch while standing still'], [64, 'w', 'Slow to load']];
+async function liveApi(q){ return getj('/api/live' + (q || '')); }
+function lvName(i){ const p = PS[i]; return p ? p.name : 'Empty ' + String(i + 1).padStart(2, '0'); }
+function lvNum(i){ return String(i + 1).padStart(2, '0'); }
+function lvSnapName(d, i){ const n = d && d.snn && d.snn[i]; return n ? n : 'Snapshot ' + 'ABCD'[i]; }
+function lvBtn(){ const b = $('#blive'); b.classList.toggle('hid', !lvSup); b.classList.toggle('on', !!(LVS && LVS.on)); }
+function lvResOf(i){ return lvRes ? lvRes.find(r => r[0] === i) : null; }
+function lvResLine(r){
+  if (!r) return ['n', '–', 'Not checked'];
+  const fl = r[1], ms = r[2], dsp = r[3], pk = Math.round(r[4] * 100 / 666), kb = r[8];
+  let cls = 'ok', ic = '✓', why = [];
+  for (const [b, c, t] of LVF) if (fl & b) {
+    if (c === 'e') { cls = 'e'; ic = '!'; } else if (cls === 'ok') { cls = 'w'; ic = '!'; }
+    if (b === 1) why.push('Some blocks stay off (memory)' + (r[10] && r[10].indexOf(':') > 0 ? ': ' + r[10].split(':').slice(1).join(':').trim() : ''));
+    else why.push(t);
+  }
+  const base = 'Processor ' + dsp + '% · peak ' + pk + '% · ' + (ms / 1000).toFixed(1) + ' s' + (kb ? ' · ' + kb + ' KB free' : '');
+  return [cls, ic, why.length ? why.join(' · ') + ' — ' + base : base];
+}
+async function openLive(){
+  if (LVS && LVS.on) return openStage();
+  $('#lvsheet').classList.remove('hid');
+  lvEdit = false; lvDraft = null;
+  await loadPresetsList();
+  try { const d = await liveApi('?res=1'); LVS = d; if (Array.isArray(d.res) && d.res.length) lvRes = d.res; } catch(e) {}
+  renderLvSheet();
+  if (LVS && LVS.chk) lvWatch();
+}
+function closeLvSheet(){ $('#lvsheet').classList.add('hid'); }
+function renderLvSheet(){
+  const d = LVS || {}, list = lvEdit ? lvDraft : (d.list || []), E = $('#lvin');
+  let h = '<div class="grab"></div><div class="shd"><div class="tx"><b>Live mode</b><span class="small mut">For the show: a set list, a check before you play, and a big screen while you play.</span></div><button class="close" id="lvclose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  if (d.chk) {
+    const n = (d.list || []).length, i = Math.min(d.ci, n), cur = (d.list || [])[i];
+    h += '<div class="card" style="gap:10px"><div class="row"><b class="sp">Checking ' + Math.min(i + 1, n) + ' of ' + n + (cur != null ? ' · ' + esc(lvName(cur)) : '') + '</b><button id="lvabort">Stop</button></div>' +
+         '<div class="lvprog"><i style="width:' + Math.round(i * 100 / Math.max(1, n)) + '%"></i></div><span class="note">The outputs are muted while the pedal loads each preset. At the end it goes back to what you had, unsaved changes included.</span></div>';
+  }
+  const nok = lvRes ? lvRes.filter(r => r[1]).length : 0;
+  if (!d.chk && !lvEdit) {
+    if (!list.length) h += '<div class="lvst">No set list yet. Pick the presets you will play, in order.</div>';
+    else if (d.done && lvRes) h += '<div class="lvst">' + (nok ? '<span style="color:var(--warn)">●</span><b>' + nok + ' of ' + lvRes.length + ' presets need a look.</b>' : '<span style="color:var(--ok)">●</span><b>All ' + lvRes.length + ' presets passed the check.</b>') + '<span class="sp"></span><span class="mut">' + (d.cache && d.cache[0] ? d.cache[0] + ' amps, ' + d.cache[1] + ' cabs ready in memory' : '') + '</span></div>';
+    else h += '<div class="lvst"><span style="color:var(--warn)">●</span><b>Not checked since the last change.</b></div>';
+  }
+  h += '<div class="row"><span class="cap sp">Set list · ' + list.length + '</span>' + (d.chk ? '' : lvEdit ? '<button class="hbtn" id="lvcancel">Cancel</button><button class="hbtn prim" id="lvsave">Done</button>' : '<button class="hbtn" id="lvedit">' + (list.length ? 'Edit' : 'Create') + '</button>') + '</div>';
+  h += '<div class="list">' + list.map((i, k) => {
+    const [cls, ic, line] = lvEdit ? ['n', lvNum(i), ''] : lvResLine(d.done || d.chk ? lvResOf(i) : null);
+    return '<div class="lvrow"><span class="no">' + (k + 1) + '</span><span class="ic ' + cls + '">' + (lvEdit ? '' : ic) + '</span><span class="tx"><b class="ell">' + esc(lvName(i)) + ' <span class="mut" style="font-weight:400">· ' + lvNum(i) + '</span></b>' +
+      (lvEdit ? '' : '<span class="' + (cls === 'ok' || cls === 'n' ? '' : cls) + '">' + esc(line) + '</span>') + '</span>' +
+      (lvEdit ? '<button data-up="' + k + '" aria-label="Move up"' + (k ? '' : ' disabled') + '><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button data-rm="' + k + '" aria-label="Remove"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : '') + '</div>';
+  }).join('') + '</div>';
+  if (lvEdit) {
+    h += '<span class="cap">Add presets</span><div class="lvpick">' + PS.map((p, i) => p ? '<button data-add="' + i + '" class="' + (lvDraft.includes(i) ? 'on' : '') + '"><span class="no">' + lvNum(i) + '</span><span class="ell">' + esc(p.name) + '</span>' + (lvDraft.includes(i) ? '<span class="k">#' + (lvDraft.indexOf(i) + 1) + '</span>' : '') + '</button>' : '').join('') + '</div>' +
+         '<span class="note">Tap to add a preset at the end of the list; it can appear more than once. Up to 32.</span>';
+  } else if (!d.chk) {
+    h += '<div class="card rows" style="padding:10px 12px"><div class="optr"><div class="tx"><b>Lock edits while live</b><span>Only presets, snapshots, volume, tuner and mute. Nothing gets changed by mistake.</span></div><button class="sw' + (d.lock ? ' on' : '') + '" id="lvlk" aria-label="Lock edits while live"></button></div></div>';
+    h += '<div class="col" style="display:flex;flex-direction:column;gap:8px"><button class="prim" id="lvgo" style="height:52px;border-radius:16px"' + (list.length ? '' : ' disabled') + '>Check and go live</button>' +
+         '<div class="acts2"><button id="lvchk"' + (list.length ? '' : ' disabled') + '>Check only</button><button id="lvnow">Go live now</button></div></div>';
+    h += '<span class="note">The check takes about 4 seconds per preset, with the outputs muted. During Live the pedal does not write to its memory: your changes stay until you save them after the show (changing preset drops the edits of the one you leave). Saving, uploads, MIDI learn and calibration wait until you exit.</span>';
+  }
+  E.innerHTML = h;
+  E.querySelector('#lvclose').onclick = closeLvSheet;
+  const q = id => E.querySelector(id);
+  if (q('#lvabort')) q('#lvabort').onclick = () => liveApi('?abort=1').catch(() => {});
+  if (q('#lvedit')) q('#lvedit').onclick = () => { lvEdit = true; lvDraft = (d.list || []).slice(); renderLvSheet(); };
+  if (q('#lvcancel')) q('#lvcancel').onclick = () => { lvEdit = false; renderLvSheet(); };
+  if (q('#lvsave')) q('#lvsave').onclick = lvSaveList;
+  E.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const k = +b.dataset.up; [lvDraft[k - 1], lvDraft[k]] = [lvDraft[k], lvDraft[k - 1]]; renderLvSheet(); });
+  E.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { lvDraft.splice(+b.dataset.rm, 1); renderLvSheet(); });
+  E.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { if (lvDraft.length >= 32) return toast('Up to 32 presets'); lvDraft.push(+b.dataset.add); renderLvSheet(); });
+  if (q('#lvlk')) q('#lvlk').onclick = async () => { try { LVS = await liveApi('?lock=' + (d.lock ? 0 : 1)); renderLvSheet(); } catch(e) {} };
+  if (q('#lvgo')) q('#lvgo').onclick = () => lvCheck(true);
+  if (q('#lvchk')) q('#lvchk').onclick = () => lvCheck(false);
+  if (q('#lvnow')) q('#lvnow').onclick = async () => { try { LVS = await liveApi('?on=1'); if (LVS.err) return toast(LVS.err); closeLvSheet(); openStage(); } catch(e) { toast('No answer from the pedal'); } };
+}
+async function lvSaveList(){
+  try {
+    const d = await liveApi('?l=' + (lvDraft.length ? lvDraft.join(',') : '-'));
+    if (d.err) return toast(d.err);
+    LVS = d; lvRes = null; lvEdit = false; renderLvSheet(); toast('Set list saved');
+  } catch(e) { toast('Not saved: check the connection'); }
+}
+async function lvCheck(go){
+  try {
+    const d = await liveApi('?chk=1' + (go ? '&go=1' : ''));
+    if (d.err) return toast(d.err);
+    LVS = d; renderLvSheet(); lvWatch(go);
+  } catch(e) { toast('No answer from the pedal'); }
+}
+async function lvWatch(go){
+  if (lvBusy) return; lvBusy = true;
+  try {
+    for (let n = 0; n < 400; n++) {
+      await new Promise(r => setTimeout(r, 900));
+      let d; try { d = await liveApi('?res=1'); } catch(e) { continue; }
+      LVS = d; if (Array.isArray(d.res)) lvRes = d.res;
+      if (!$('#lvsheet').classList.contains('hid')) renderLvSheet();
+      if (!d.chk) {
+        lvBtn();
+        if (d.on) { closeLvSheet(); openStage(); }
+        else { if (!d.done) toast('Check stopped'); else { const k = (d.res || []).filter(r => r[1]).length; toast(k ? k + ' presets need a look' : 'All presets passed'); } setTimeout(reload, 300); }
+        break;
+      }
+    }
+  } finally { lvBusy = false; }
+}
+/* ---- schermata del concerto ---- */
+function openStage(){
+  lvOpen = true; $('#live').classList.remove('hid'); lvBtn();
+  if (LVS) renderStage();
+  clearTimeout(lvPollT); livePoll();
+}
+function closeStage(){ lvOpen = false; $('#live').classList.add('hid'); clearTimeout(lvPollT); lvBtn(); }
+function lvPosOf(d){ const L = d.list || []; return L.indexOf(d.ps); }
+function renderStage(){
+  const d = LVS; if (!d) return;
+  const L = d.list || [], k = lvPosOf(d);
+  $('#lvpos').textContent = L.length ? (k >= 0 ? 'Set list ' + (k + 1) + ' of ' + L.length : 'Not in the set list') : 'No set list';
+  $('#lvslot').textContent = d.ps >= 0 ? 'Preset ' + lvNum(d.ps) : 'Current sound';
+  $('#lvname').textContent = d.pn || (d.ps >= 0 ? lvName(d.ps) : '–');
+  $('#lvsn').textContent = 'ABCD'[d.sn & 3] + ' · ' + lvSnapName(d, d.sn & 3);
+  $('#lved').classList.toggle('hid', !d.dt);
+  const prv = k > 0 ? L[k - 1] : (k < 0 && L.length ? L[L.length - 1] : -1), nxt = k >= 0 ? (k + 1 < L.length ? L[k + 1] : -1) : (L.length ? L[0] : -1);
+  $('#lvprev').disabled = prv < 0; $('#lvnext').disabled = nxt < 0;
+  $('#lvprevn').textContent = prv >= 0 ? lvName(prv) : (L.length ? 'Start of the list' : '');
+  $('#lvnextn').textContent = nxt >= 0 ? lvName(nxt) : (L.length ? 'End of the list' : '');
+  $('#lvprev').dataset.i = prv; $('#lvnext').dataset.i = nxt;
+  const sh = [0, 1, 2, 3].map(i => '<button data-s="' + i + '" class="' + ((d.sn & 3) === i ? 'on' : '') + '"><b>' + 'ABCD'[i] + '</b><span>' + esc(d.snn && d.snn[i] ? d.snn[i] : '–') + '</span></button>').join('');
+  if ($('#lvsnaps').dataset.h !== sh) { $('#lvsnaps').innerHTML = sh; $('#lvsnaps').dataset.h = sh; $('#lvsnaps').querySelectorAll('[data-s]').forEach(b => b.onclick = () => lvSnap(+b.dataset.s)); }
+  const st = L.map((i, j) => '<button data-j="' + j + '" class="' + (j === k ? 'on' : '') + '">' + (j + 1) + ' · ' + esc(lvName(i)) + '</button>').join('');
+  if ($('#lvset').dataset.h !== st) { $('#lvset').innerHTML = st; $('#lvset').dataset.h = st; $('#lvset').querySelectorAll('[data-j]').forEach(b => b.onclick = () => lvLoad(L[+b.dataset.j])); const on = $('#lvset').querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+  if (Date.now() - lvVolTouch > 1500 && d.vol != null) { $('#lvvol').value = d.vol; $('#lvvolv').textContent = Math.round(d.vol) + ' dB'; }
+  $('#lvmute').classList.toggle('on', !!d.mute);
+  $('#lvlock').classList.toggle('on', !!d.lock); $('#lvlock').style.color = d.lock ? 'var(--ok)' : '';
+  const t = d.t | 0; $('#lvtime').textContent = (t >= 3600 ? Math.floor(t / 3600) + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0') : Math.floor(t / 60)) + ':' + String(t % 60).padStart(2, '0');
+  $('#lvdsp').textContent = d.dsp + '%';
+  const g = d.gl | 0, gl = $('#lvgl'); gl.textContent = g ? g + (g === 1 ? ' glitch' : ' glitches') : 'no glitches'; gl.className = 'gl' + (g ? (g > 3 ? ' e' : ' w') : '');
+}
+let lvFails = 0;
+async function livePoll(){
+  if (!lvOpen) return;
+  try {
+    const d = await liveApi(''); lvFails = 0; $('#lvconn').textContent = '';
+    LVS = d;
+    if (!d.on) { closeStage(); if (!d.chk) { toast('Live mode is off'); setTimeout(reload, 300); } return; }
+    renderStage();
+  } catch(e) { if (++lvFails > 2) $('#lvconn').textContent = 'no connection'; }
+  lvPollT = setTimeout(livePoll, tOpen ? 1500 : (APP ? 700 : 400));
+}
+async function lvLoad(i){
+  if (i == null || i < 0) return;
+  try { const d = await getj('/api/pload?s=' + i); if (d.err) return toast(d.err); if (LVS) { LVS.ps = i; LVS.pn = lvName(i); LVS.sn = 0; LVS.dt = 0; renderStage(); } psCur = i; } catch(e) { toast('No answer from the pedal'); }
+}
+async function lvSnap(i){
+  try { const d = await getj('/api/snap?s=' + i); if (d.err) toast(d.err); if (LVS) { LVS.sn = d.act != null ? d.act : i; renderStage(); } } catch(e) { toast('No answer from the pedal'); }
+}
+$('#lvprev').onclick = () => lvLoad(+$('#lvprev').dataset.i);
+$('#lvnext').onclick = () => lvLoad(+$('#lvnext').dataset.i);
+$('#lvvol').oninput = () => {
+  const v = +$('#lvvol').value; lvVolTouch = Date.now(); $('#lvvolv').textContent = v + ' dB';
+  const now = Date.now(); if (now - lvVolT < 120) { clearTimeout(lvVolSent); lvVolSent = setTimeout(() => getj('/api/set?k=out.vol&v=' + v).catch(() => {}), 130); return; }
+  lvVolT = now; getj('/api/set?k=out.vol&v=' + v).catch(() => {});
+};
+$('#lvvol').onchange = () => { lvVolTouch = Date.now(); getj('/api/set?k=out.vol&v=' + (+$('#lvvol').value)).catch(() => {}); };
+$('#lvmute').onclick = async () => { try { const d = await getj('/api/mute'); if (LVS) { LVS.mute = d.mute; renderStage(); } } catch(e) {} };
+$('#lvlock').onclick = async () => { try { const d = await liveApi('?lock=' + (LVS && LVS.lock ? 0 : 1)); LVS = d; renderStage(); toast(d.lock ? 'Edits locked' : 'Edits unlocked'); } catch(e) {} };
+$('#lvtun').onclick = () => openTuner();
+$('#lvmin').onclick = () => { closeStage(); toast('Live stays on · tap LIVE at the top to come back'); };
+$('#lvexit').onclick = async () => {
+  if (!confirm('Exit Live mode? The pedal goes back to saving your settings as usual.')) return;
+  try { const d = await liveApi('?on=0'); LVS = d; closeStage(); showLvSummary(d); setTimeout(reload, 300); } catch(e) { toast('No answer from the pedal'); }
+};
+function lvDur(s){ s = s | 0; return s >= 3600 ? Math.floor(s / 3600) + ' h ' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ' min' : s >= 60 ? Math.floor(s / 60) + ' min' : s + ' s'; }
+function showLvSummary(d){
+  const m = d.sum; if (!m) return;
+  const cz = ['processor', 'memory writes', 'Bluetooth', 'preset changes', 'app'], why = (m.cz || []).map((n, i) => n ? n + ' ' + cz[i] : '').filter(Boolean).join(', ');
+  let h = '<div class="grab"></div><div class="shd"><div class="tx"><b>Live summary</b><span class="small mut">' + lvDur(m.s) + ' live' + '</span></div><button class="close" id="lvsclose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  h += '<div class="lvsumg"><div><b>' + lvDur(m.s) + '</b><span>live</span></div><div><b style="color:' + (m.gl ? 'var(--warn)' : 'var(--ok)') + '">' + m.gl + '</b><span>glitches</span></div><div><b>' + (m.ps || []).length + '</b><span>presets played</span></div></div>';
+  if (m.gl) h += '<span class="note">Causes: ' + esc(why || '–') + '.</span>';
+  const rows = (m.ps || []).slice().sort((a, b) => b[1] - a[1]);
+  if (rows.length) h += '<span class="cap">Per preset</span><div class="list">' + rows.map(r => '<div class="lvrow"><span class="no">' + lvNum(r[0]) + '</span><span class="tx"><b class="ell">' + esc(lvName(r[0])) + '</b><span' + (r[4] ? ' class="w"' : '') + '>' + lvDur(r[1]) + (r[2] ? ' · processor up to ' + r[2] + '%' : '') + (r[3] ? ' · peak ' + Math.round(r[3] * 100 / 666) + '%' : '') + (r[4] ? ' · ' + r[4] + (r[4] === 1 ? ' glitch' : ' glitches') : '') + '</span></span></div>').join('') + '</div>';
+  if (d.dt && d.ps >= 0) h += '<div class="warnbox"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg><span class="sp">"' + esc(d.pn || lvName(d.ps)) + '" has changes you made during the show.</span></div><div class="acts2"><button id="lvsk">Keep unsaved</button><button class="prim" id="lvss">Save preset</button></div>';
+  else h += '<button class="prim" id="lvsok" style="height:48px;border-radius:14px">Done</button>';
+  $('#lvsin').innerHTML = h; $('#lvsum').classList.remove('hid');
+  const close = () => $('#lvsum').classList.add('hid');
+  $('#lvsclose').onclick = close;
+  if ($('#lvsok')) $('#lvsok').onclick = close;
+  if ($('#lvsk')) $('#lvsk').onclick = close;
+  if ($('#lvss')) $('#lvss').onclick = async () => { close(); await loadPresetsList(); psCur = d.ps; savePreset(d.ps, true); };
+}
+$('#blive').onclick = () => openLive();
+$('#lvsheet').onclick = ev => { if (ev.target.id === 'lvsheet') closeLvSheet(); };
+$('#lvsum').onclick = ev => { if (ev.target.id === 'lvsum') $('#lvsum').classList.add('hid'); };
+async function liveInit(){
+  try {
+    const d = await liveApi('');
+    if (!d || d.ok !== 1 || d.on === undefined) return;
+    lvSup = true; LVS = d; lvBtn();
+    if (d.on) openStage();
+    else if (d.chk) { openLive(); }
+  } catch(e) {}
 }
 async function init(){
   if (started) return; started = true;
@@ -3466,6 +3749,7 @@ async function init(){
   try { const d = await getj('/api/presets'); PS = d.slots; psCur = d.cur; psFree = d.free_kb != null ? d.free_kb : -1; psErr = d.pserr ? d : null; } catch(e) {}
   await loadCaps(); await loadIrs(); await loadSnaps(); await midiApi('/api/midi');
   refresh();
+  await liveInit();
   poll();
 }
 if (APP) { $('#conncard').classList.remove('hid'); NamoidBridge.ready(); } else init();
